@@ -356,5 +356,20 @@ function randLegalFor(s, p) {
   }
 }
 
+// ---------- 9. QR encoder (LAN pairing blobs) ----------
+{
+  const CGQR = require('./qr.js');
+  const qr = CGQR.encode('hello');
+  check('9: short input -> version 1', qr.version === 1 && qr.size === 21);
+  check('9: finder corners dark',
+    qr.modules[0][0] === 1 && qr.modules[0][6] === 1 && qr.modules[6][0] === 1);
+  check('9: dark module set', qr.modules[qr.size - 8][8] === 1);
+  check('9: mask in range', qr.mask >= 0 && qr.mask <= 7);
+  const big = CGQR.encode('x'.repeat(1100));
+  check('9: 1.1 KB -> high version', big.version >= 20 && big.size === big.version * 4 + 17);
+  check('9: byte capacities v1/v10/v40',
+    CGQR.byteCapacity(1) === 17 && CGQR.byteCapacity(10) === 271 && CGQR.byteCapacity(40) === 2953);
+}
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

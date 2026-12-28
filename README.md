@@ -86,6 +86,7 @@ congkak/
 ├── ai.js           Computer opponent (alpha-beta search over logic.js)
 ├── sync.js         LAN message layer — digests, sequence numbers, paste-codes
 ├── net.js          WebRTC transport (peer connection + blob packing)
+├── qr.js           Minimal QR encoder (byte mode) for scan-to-pair
 ├── ui.js           All UI wiring, rendering, animation and LAN orchestration
 ├── test.js         Node smoke tests for the rules engine + sync layer
 └── README.md       This file
@@ -102,11 +103,13 @@ Two devices on the same Wi‑Fi play each other. The **host** device is always *
 There are two ways to connect:
 
 ### 1. WebRTC (primary)
-1. Host taps **Host game**, then sends the **invite code** to the guest (any app — WhatsApp, notes, etc.).
-2. Guest taps **Join game**, pastes the invite, taps **Get answer code**, and sends the **answer code** back.
-3. Host pastes the answer and taps **Connect**. The data channel opens and play begins.
+Pair by **QR code** where the browser allows it, or by copy‑paste codes anywhere:
 
-This is pure peer‑to‑peer with **no STUN/TURN servers** — only host candidates are exchanged, so traffic never leaves the local network.
+1. Host taps **Host game**, then **Show QR** — or sends the **invite code** to the guest (any app — WhatsApp, notes, etc.).
+2. Guest taps **Join game** and **Scan QR** on the host's code (or pastes the invite), taps **Get answer code**, then **Show QR** / sends the **answer code** back.
+3. Host **Scan QR**s the answer (or pastes it) and taps **Connect**. The data channel opens and play begins.
+
+This is pure peer‑to‑peer with **no STUN/TURN servers** — only host candidates are exchanged, so traffic never leaves the local network. The QR codes just replace the copy‑paste step; they contain the same blobs. Camera scanning uses the native `BarcodeDetector` API, so it needs a **secure context** (the hosted HTTPS site or `localhost`) and a browser with support (Android Chrome/Edge, desktop Chrome/Edge; not yet iOS Safari) — everywhere else the copy‑paste path works exactly the same.
 
 ### 2. Paste‑codes (fallback)
 If the router blocks peer‑to‑peer, choose **Play with paste‑codes instead**. Each turn is encoded as a short code (e.g. `M4kf2` for a move, `K3` for an opening pick, `O35` for a resolved opening, `R` for a new game). Copy a code, send it by any means, and the opponent pastes it in. The UI keeps a pending list and hints so you always know what to send next.
@@ -139,7 +142,7 @@ The rules engine and sync layer are pure and exportable, so they can be tested u
 node test.js
 ```
 
-This runs the full suite (rules, opening, chains, captures, rounds, burnt holes, AI sanity, and LAN sync: digests, sequence validation, code round‑trips). Expected output ends with `72 passed, 0 failed`.
+This runs the full suite (rules, opening, chains, captures, rounds, burnt holes, AI sanity, LAN sync: digests, sequence validation, code round‑trips, and QR encoder structure). Expected output ends with `78 passed, 0 failed`.
 
 > If you don't have Node on your PATH, any JavaScript runtime that supports CommonJS `require` will do.
 
@@ -155,6 +158,6 @@ This runs the full suite (rules, opening, chains, captures, rounds, burnt holes,
 
 ## Notes & limits
 
-- The site is served over plain `http://` on a LAN, so secure‑context‑only browser APIs (camera/QR, async clipboard) are not used; the UI degrades gracefully to manual copy/paste.
-- LAN pairing is copy‑paste by design. True zero‑touch auto‑discovery would require a server or a secure context, which this project intentionally avoids.
+- QR **display** works on any origin, but camera **scanning** requires a secure context and the native `BarcodeDetector` API — so on a plain `http://` LAN URL (or iOS Safari) the scan buttons stay hidden and the copy‑paste path is used instead. The UI degrades gracefully in every case.
+- LAN pairing is QR‑or‑copy‑paste by design; no discovery servers are involved. True zero‑touch auto‑discovery would require a server or a secure context, which this project intentionally avoids.
 - This is a from‑scratch implementation for personal/family use. Add a `LICENSE` file if you intend to distribute it.

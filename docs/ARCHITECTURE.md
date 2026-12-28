@@ -37,11 +37,12 @@ How the code is organised and why the LAN multiplayer works without a server.
 | `ai.js` | Computer opponent. Alpha–beta search over `CG.applyMove`. Exports `CGAI`. |
 | `sync.js` | Pure message layer: state digests, sequence numbers, paste‑code encode/decode. Exports `CGSync`. No transport, no DOM. |
 | `net.js` | WebRTC transport: peer connection, non‑trickle ICE, gzip/base64url blob packing. Exports `CGNet`. |
+| `qr.js` | Minimal QR encoder (byte mode, EC level L, v1–40) used to render pairing blobs as scannable codes, plus the `BarcodeDetector` scan helpers. Exports `CGQR`. |
 | `ui.js` | Everything DOM: board rendering, clicks, animation, mode switching, and orchestrating LAN send/receive. |
 | `index.html` | Page structure: board, controls, LAN setup panel, modals. Loads the scripts in order. |
 | `style.css` | All styling, including the responsive/mobile layout. |
 | `history.html` | Standalone cultural‑history page. |
-| `test.js` | Node smoke tests for `logic.js`, `ai.js` and `sync.js`. |
+| `test.js` | Node smoke tests for `logic.js`, `ai.js`, `sync.js` and `qr.js`. |
 
 Scripts are loaded in dependency order in `index.html`:
 
@@ -50,10 +51,11 @@ Scripts are loaded in dependency order in `index.html`:
 <script src="ai.js"></script>
 <script src="sync.js"></script>
 <script src="net.js"></script>
+<script src="qr.js"></script>
 <script src="ui.js"></script>
 ```
 
-`logic.js`, `ai.js` and `sync.js` also work under Node (they guard a `module.exports`), which is how `test.js` exercises them.
+`logic.js`, `ai.js`, `sync.js` and `qr.js` also work under Node (they guard a `module.exports`), which is how `test.js` exercises them.
 
 ## The deterministic‑engine idea
 
@@ -95,6 +97,7 @@ Both transports carry the same messages; only the carrier differs.
 - **Non‑trickle ICE:** each side waits for ICE gathering to complete (with a 4 s safety timeout), then emits exactly **one** blob per direction.
 - Blobs are the SDP packed as JSON, gzipped when `CompressionStream` is available (tag `G`), else plain base64url (tag `P`).
 - Once connected, an ordered data channel named `cg` carries JSON messages. Incoming messages are routed to `handlers.onMessage`.
+- **QR pairing (`qr.js`):** the one‑time invite/answer blobs can be shown as QR codes instead of copy‑pasted. `qr.js` is a self‑contained byte‑mode encoder (EC level L, versions 1–40, all 8 masks with ISO penalty scoring; matrices verified byte‑for‑byte against python‑qrcode). Scanning uses the native `BarcodeDetector` API — available only in secure contexts on supporting browsers — so the scan buttons are hidden elsewhere and the copy‑paste path is used. QR *display* needs no special permissions and works on any origin.
 
 **Paste‑codes (`sync.js`)** — the fallback when a router blocks P2P. Each message is encoded as a short, human‑sendable code:
 
@@ -134,8 +137,9 @@ Codes are matched case‑insensitively and tolerate separators; digests keep the
 6. Seed conservation across many random plies.
 7. AI sanity (returns legal moves, refuses opening).
 8. LAN sync: digest determinism/sensitivity, 400‑ply parallel‑game identity, guest digest verification, seq validation, code round‑trips (all types, case/separator tolerance, garbage rejection), `digestMatch`, and `bestMove` refusing the opening.
+9. QR encoder: version selection, matrix structure (finder corners, dark module), mask range, high‑version sizing, and byte‑capacity table values.
 
-Run with `node test.js`; expect `72 passed, 0 failed`.
+Run with `node test.js`; expect `78 passed, 0 failed`.
 
 ## Versioning notes
 

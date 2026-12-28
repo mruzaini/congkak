@@ -9,6 +9,12 @@ commit. From this point forward, changes should be recorded here.
 ## [Unreleased]
 
 ### Added
+- **QR pairing for LAN connections.** Host invite and guest answer blobs can be
+  exchanged as QR codes (`qr.js` — a zero-dependency byte-mode QR encoder,
+  EC level L, versions 1–40, all masks with penalty scoring; matrices verified
+  byte-for-byte against python-qrcode). Scanning uses the native
+  `BarcodeDetector` API and is offered only in secure contexts with camera
+  support; the copy-paste and paste-code transports are unchanged.
 - **Git version control** with a documentation set: `README.md`,
   `docs/RULES.md`, `docs/ARCHITECTURE.md`, this `CHANGELOG.md`, and a
   `.gitignore`.

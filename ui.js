@@ -547,6 +547,7 @@
   }
 
   function lanTeardown() {
+    qrScanStop();
     if (lan.peer) { try { lan.peer.close(); } catch (e) { /* ignore */ } lan.peer = null; }
     lan.role = null;
     lan.connected = false;
@@ -615,6 +616,70 @@
     };
     tog.addEventListener('click', toggle);
     prev.addEventListener('click', toggle);
+  }
+
+  /* ---------- QR pairing (display + camera scan) ---------- */
+  function qrShow(canvasId, boxId, btnId, text) {
+    const box = $(boxId);
+    if (!box.classList.contains('hidden')) {
+      box.classList.add('hidden');
+      $(btnId).textContent = 'Show QR';
+      return;
+    }
+    try {
+      CGQR.render($(canvasId), text);
+      box.classList.remove('hidden');
+      $(btnId).textContent = 'Hide QR';
+    } catch (e) {
+      lanShowError('Could not render QR code: ' + e.message);
+    }
+  }
+
+  function qrHide(boxId, btnId) {
+    $(boxId).classList.add('hidden');
+    const b = $(btnId);
+    if (b) b.textContent = 'Show QR';
+  }
+
+  let qrScan = null;
+  function qrScanStop() {
+    if (qrScan) { qrScan.stop(); qrScan = null; }
+    const video = $('qrScanVideo');
+    if (video.srcObject) {
+      video.srcObject.getTracks().forEach(t => t.stop());
+      video.srcObject = null;
+    }
+    $('qrScanOverlay').classList.add('hidden');
+  }
+
+  function qrScanStart(onResult) {
+    const video = $('qrScanVideo');
+    $('qrScanOverlay').classList.remove('hidden');
+    $('qrScanHint').textContent = 'Point the camera at the opponent\u2019s QR code\u2026';
+    CGQR.openCamera(video).then(() => {
+      if ($('qrScanOverlay').classList.contains('hidden')) {
+        // cancelled while waiting for the camera — drop the stream
+        video.srcObject.getTracks().forEach(t => t.stop());
+        video.srcObject = null;
+        return;
+      }
+      try {
+        const detector = new BarcodeDetector({ formats: ['qr_code'] });
+        const stopLoop = CGQR.scanLoop(video, detector, text => {
+          qrScanStop();
+          onResult(text);
+        });
+        qrScan = { stop: stopLoop };
+      } catch (e) {
+        qrScanStop();
+        lanShowError('Camera scanning failed: ' + (e && e.message ? e.message : e));
+      }
+    }).catch(e => {
+      qrScanStop();
+      lanShowError(e && e.name === 'NotAllowedError'
+        ? 'Camera permission denied \u2014 use the copy-paste codes instead.'
+        : 'Camera unavailable: ' + (e && e.message ? e.message : e));
+    });
   }
 
   function pushPendingCode(code) {
@@ -840,9 +905,11 @@
     onBlob: (blob, kind) => {
       if (role === 'host' && kind === 'invite') {
         blobFill('lanInviteOut', 'lanInvitePreview', 'lanInviteMeta', 'lanCopyInvite', blob);
+        qrHide('lanInviteQRBox', 'lanQRInviteBtn');
         setLanStatus('warn', 'Waiting for the opponent\u2019s answer code…');
       } else if (kind === 'answer') {
         blobFill('lanAnswerOut', 'lanAnswerPreview', 'lanAnswerMeta', 'lanCopyAnswer', blob);
+        qrHide('lanAnswerQRBox', 'lanQRAnswerBtn');
         $('lanAnswerOutBox').classList.remove('hidden');
         setLanStatus('warn', 'Answer ready — send it back to the host.');
       }
@@ -866,6 +933,7 @@
   $('lanHostBtn').addEventListener('click', () => {
     lanTeardown();
     blobReset('lanInviteOut', 'lanInvitePreview', 'lanInviteMeta', 'lanInviteToggle', 'lanCopyInvite');
+    qrHide('lanInviteQRBox', 'lanQRInviteBtn');
     lan.role = 'host';
     lanShowError('');
     $('lanHostBox').classList.remove('hidden');
@@ -887,6 +955,7 @@
     lan.connected = false;
     lanShowError('');
     blobReset('lanAnswerOut', 'lanAnswerPreview', 'lanAnswerMeta', 'lanAnswerToggle', 'lanCopyAnswer');
+    qrHide('lanAnswerQRBox', 'lanQRAnswerBtn');
     $('lanAnswerOutBox').classList.add('hidden');
     setLanStatus('warn', 'Generating answer code…');
     updateLanPanel();
@@ -916,6 +985,35 @@
   $('lanCopyAnswer').addEventListener('click', e => copyText($('lanAnswerOut').value, e.currentTarget));
   blobSetup('lanInviteOut', 'lanInvitePreview', 'lanInviteToggle');
   blobSetup('lanAnswerOut', 'lanAnswerPreview', 'lanAnswerToggle');
+
+  /* --- LAN: QR pairing buttons --- */
+  $('lanQRInviteBtn').classList.remove('hidden');
+  $('lanQRAnswerBtn').classList.remove('hidden');
+  if (CGQR.canScan()) {
+    $('lanScanInviteBtn').classList.remove('hidden');
+    $('lanScanAnswerBtn').classList.remove('hidden');
+  }
+  $('lanQRInviteBtn').addEventListener('click', () => {
+    const text = $('lanInviteOut').value;
+    if (text) qrShow('lanInviteQR', 'lanInviteQRBox', 'lanQRInviteBtn', text);
+  });
+  $('lanQRAnswerBtn').addEventListener('click', () => {
+    const text = $('lanAnswerOut').value;
+    if (text) qrShow('lanAnswerQR', 'lanAnswerQRBox', 'lanQRAnswerBtn', text);
+  });
+  $('lanScanInviteBtn').addEventListener('click', () => {
+    qrScanStart(text => {
+      $('lanInviteIn').value = text;
+      $('lanMakeAnswer').click();
+    });
+  });
+  $('lanScanAnswerBtn').addEventListener('click', () => {
+    qrScanStart(text => {
+      $('lanAnswerIn').value = text;
+      $('lanConnectBtn').click();
+    });
+  });
+  $('qrScanCancel').addEventListener('click', qrScanStop);
 
   /* --- LAN: paste-code fallback transport --- */
   $('lanCodeModeBtn').addEventListener('click', () => {
