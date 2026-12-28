@@ -1,0 +1,360 @@
+/* Node smoke tests for the Congkak rules engine. Run: node test.js */
+const CG = require('./logic.js');
+const { P1, P2 } = CG;
+
+let passed = 0, failed = 0;
+function check(name, cond) {
+  if (cond) { passed++; console.log('  ok  ' + name); }
+  else { failed++; console.log('FAIL  ' + name); }
+}
+function randLegalFor(s, p) {
+  const legal = [];
+  for (let i = 0; i < 7; i++) if (!s.burnt[p][i] && s.houses[p][i] > 0) legal.push(i);
+  return legal[Math.floor(Math.random() * legal.length)];
+}
+
+// ---------- 1. Opening move + chain ----------
+{
+  const s = CG.newGame();
+  check('fresh game has 98 seeds', CG.totalSeeds(s) === 98);
+  check('fresh game starts in opening phase', s.opening === true);
+  // (6,6): P1 scoops B6 (ends in own Rumah, touches nothing of P2's),
+  // P2 scoops T6 (chains on B1) — both scoops resolve cleanly
+  const r = CG.applyOpening(s, 6, 6);
+  check('opening: seeds conserved', CG.totalSeeds(r.state) === 98);
+  check('opening: some chains happened', r.events.some(e => e.type === 'chain'));
+  check('opening: both scoops resolved', r.events.filter(e => e.type === 'scoop').length === 2);
+  check('opening: phase cleared', r.state.opening === false);
+  check('opening: flow is play', r.flow.kind === 'play' || r.flow.kind === 'round');
+
+  // (3,3): P1's scoop captures the seeds in T3 — the hole P2 was going to
+  // scoop — so P2's scoop is skipped (documented engine behaviour)
+  const s2 = CG.newGame();
+  const r2 = CG.applyOpening(s2, 3, 3);
+  check('opening: capture skips opponent scoop', r2.events.filter(e => e.type === 'scoop').length === 1);
+  check('opening: capture happened', r2.events.some(e => e.type === 'capture'));
+  check('opening: capture-skip conserved', CG.totalSeeds(r2.state) === 98);
+}
+
+// ---------- 2. Extra turn: last seed into own Rumah ----------
+{
+  const s = CG.newGame();
+  // P1 picks B0 (bottom-left): W gets a seed first, last of 7 lands in T4 -> chain path.
+  // Instead pick B6? B6 path: B5,B4,B3,B2,B1,B0,W -> last seed in W -> extra turn.
+  const r = CG.simulateTurn(s, 6); // ring of B6 is 10; 7 seeds: B5..B0 (6) then W
+  check('sow from B6 ends in own Rumah -> extra turn', r.extraTurn === true);
+  check('extra turn: P1 rumah got 1', r.state.stores[P1] === 1);
+  check('extra turn: B0..B5 each +1', [0,1,2,3,4,5].every(i => r.state.houses[P1][i] === 8));
+  check('extra turn: seeds conserved', CG.totalSeeds(r.state) === 98);
+}
+
+// ---------- 3. Capture: last seed in own empty hole takes opposite hole ----------
+{
+  const s = CG.newGame();
+  // custom position: P1 has B1=1, B2=2; P2 has T0=3, rest 0
+  s.houses[P1] = [0, 1, 2, 0, 0, 0, 0];
+  s.houses[P2] = [3, 0, 0, 0, 0, 0, 0];
+  const r = CG.simulateTurn(s, 1); // pick B1 (1 seed) -> drops into empty B0 -> capture
+  const cap = r.events.find(e => e.type === 'capture');
+  check('capture event fired', !!cap);
+  check('capture took opposite hole (T0) + last seed = 4', cap && cap.total === 4);
+  check('capture: P1 rumah = 4', r.state.stores[P1] === 4);
+  check('capture: T0 emptied', r.state.houses[P2][0] === 0);
+  check('capture: own hole emptied (last seed moved to Rumah)', r.state.houses[P1][1] === 0);
+  check('capture: turn not extra', r.extraTurn === false);
+}
+
+// ---------- 4. Burnt holes are skipped while sowing ----------
+{
+  const s = CG.newGame();
+  s.houses[P1] = [7, 0, 0, 1, 0, 0, 0]; // pick B0 with 7 seeds
+  s.houses[P2] = [0, 0, 0, 0, 0, 0, 0]; // P2 holes empty
+  s.burnt[P2][0] = true;                 // T0 burnt
+  // path from B0: W, (T0 skipped), T1, T2, T3, T4, T5 -> last=T5 count 1, empty opp hole, turn ends
+  const r = CG.simulateTurn(s, 0);
+  check('burnt hole skipped: T0 still 0', r.state.houses[P2][0] === 0);
+  check('seeds landed in T1..T6', [1,2,3,4,5,6].every(i => r.state.houses[P2][i] === 1));
+  check('W got 1', r.state.stores[P1] === 1);
+  check('no capture (opp empty hole)', !r.events.some(e => e.type === 'capture'));
+  check('no extra turn', r.extraTurn === false);
+}
+
+// ---------- 5. Round end: remaining seeds awarded, refill, burnt holes ----------
+{
+  const s = CG.newGame();
+  // P1 nearly out: B0=1 only, rumah holds 3. P2 full.
+  s.opening = false; // crafted mid-game position
+  s.houses[P1] = [1, 0, 0, 0, 0, 0, 0];
+  s.stores[P1] = 3;
+  const before = CG.totalSeeds(s);
+  const r = CG.applyMove(s, 0); // P1's last seed drops into own Rumah -> extra turn,
+                                // but P1 has no seeds left in holes -> round ends anyway
+  check('move triggers round end', r.flow.kind === 'round');
+  check('round number incremented', r.state.round === 2);
+  check('P1 completely burnt -> game over', r.state.over === true);
+  check('P2 wins', r.state.winner === P2);
+  check('seeds conserved through round end', CG.totalSeeds(r.state) === before);
+}
+
+// ---------- 6. Random playouts: conservation + invariants ----------
+// Random play can wander for hundreds of rounds (real games end because
+// players steer toward burning the opponent out, or concede), so we assert
+// invariants here; termination-on-burnout is covered by tests 5 and 6b.
+{
+  let roundsSeen = new Set(), burntSeen = 0, games = 15;
+  for (let g = 0; g < games; g++) {
+    let s = CG.newGame();
+    let moves = 0;
+    while (!s.over && moves < 60000) {
+      let r;
+      if (s.opening) {
+        const h1 = randLegalFor(s, CG.P1), h2 = randLegalFor(s, CG.P2);
+        r = CG.applyOpening(s, h1, h2);
+      } else {
+        const legal = CG.legalMoves(s);
+        if (legal.length === 0) throw new Error('no legal moves but game not over (move ' + moves + ')');
+        r = CG.applyMove(s, legal[Math.floor(Math.random() * legal.length)]);
+      }
+      s = r.state;
+      moves++;
+      if (CG.totalSeeds(s) !== 98) throw new Error('seed leak! total=' + CG.totalSeeds(s) + ' game ' + g + ' move ' + moves);
+      for (const p of [P1, P2]) {
+        if (s.houses[p].some(n => n < 0)) throw new Error('negative hole');
+        if (s.stores[p] < 0) throw new Error('negative store');
+      }
+      roundsSeen.add(s.round);
+      if (s.burnt[P1].some(Boolean) || s.burnt[P2].some(Boolean)) burntSeen++;
+    }
+  }
+  check('15 random games: seeds always 98, invariants hold', true);
+  check('random games reached multiple rounds', roundsSeen.size >= 2);
+  check('random games produced burnt holes', burntSeen > 0);
+}
+
+// ---------- 6b. Forced round transition: refill math + burnt holes ----------
+{
+  const s = CG.newGame();
+  s.opening = false; // crafted mid-game position
+  s.houses[P1] = [1, 0, 0, 0, 0, 0, 0]; // P1's last seed, rumah holds 13
+  s.stores[P1] = 13;
+  const before = CG.totalSeeds(s);
+  const r = CG.applyMove(s, 0); // seed -> W, P1 out of holes -> round ends
+  check('6b: round 2 starts', r.state.round === 2);
+  check('6b: game not over', r.state.over === false);
+  check('6b: P1 refilled 2 holes (14 = 7+7)', r.state.houses[P1][0] === 7 && r.state.houses[P1][1] === 7);
+  check('6b: P1 holes 2..6 burnt', [2,3,4,5,6].every(i => r.state.burnt[P1][i] && r.state.houses[P1][i] === 0));
+  check('6b: P1 rumah empty after refill', r.state.stores[P1] === 0);
+  check('6b: P2 refilled all 7 holes', r.state.houses[P2].every(n => n === 7) && r.state.stores[P2] === 0);
+  check('6b: loser (P1) starts round 2', r.state.turn === P1);
+  check('6b: round 2 begins with simultaneous opening', r.state.opening === true);
+  check('6b: seeds conserved', CG.totalSeeds(r.state) === before);
+  const legal = CG.legalMoves(r.state);
+  check('6b: legal moves exclude burnt holes', legal.length === 2 && legal.includes(0) && legal.includes(1));
+}
+
+// ---------- 6c. Simultaneous opening: extra-turn priority ----------
+{
+  // Both openings end in their own Rumah -> P1 gets the move first
+  const a = CG.newGame();
+  a.houses[CG.P1] = [0, 0, 0, 0, 0, 0, 7]; // B6: seeds run B5..B0 then Rumah -> extra
+  a.houses[CG.P2] = [7, 0, 0, 0, 0, 0, 0]; // T0: seeds run T1..T6 then Rumah -> extra
+  const beforeA = CG.totalSeeds(a); // crafted position, not the full 98
+  const ra = CG.applyOpening(a, 6, 0);
+  check('6c: both extra turns -> P1 moves first', ra.state.turn === P1);
+  check('6c: opening conserved', CG.totalSeeds(ra.state) === beforeA);
+
+  // Only P2's opening ends in the Rumah -> P2 moves next
+  const b = CG.newGame();
+  b.houses[CG.P1] = [0, 0, 0, 2, 0, 0, 0]; // B3: 2 seeds -> B2, B1 (empty, own side) -> capture, no extra
+  b.houses[CG.P2] = [7, 0, 0, 0, 0, 0, 0]; // T0: seeds run to Rumah -> extra
+  const beforeB = CG.totalSeeds(b);
+  const rb = CG.applyOpening(b, 3, 0);
+  check('6c: P2 extra turn -> P2 moves next', rb.state.turn === P2);
+  check('6c: capture happened inside opening', rb.events.some(e => e.type === 'capture'));
+  check('6c: opening conserved', CG.totalSeeds(rb.state) === beforeB);
+
+  // applyMove is refused while the opening phase is active
+  const c = CG.newGame();
+  let threw = false;
+  try { CG.applyMove(c, 0); } catch (e) { threw = true; }
+  check('6c: applyMove refused during opening', threw);
+
+  // burnt holes cannot be chosen in the opening
+  const d = CG.newGame();
+  d.burnt[P1][2] = true;
+  let threw2 = false;
+  try { CG.applyOpening(d, 2, 0); } catch (e) { threw2 = true; }
+  check('6c: burnt hole refused in opening', threw2);
+}
+
+// ---------- 7. AI legality across difficulties ----------
+{
+  try {
+    global.CG = CG; // in the browser logic.js exposes CG as a global
+    const AI = require('./ai.js');
+    const s = CG.newGame();
+    s.opening = false; // test the mid-game search directly
+    const mv = AI.bestMove(s);
+    check('AI returns a legal move', CG.legalMoves(s).includes(mv));
+
+    // every difficulty level must return a legal move from a mid-game
+    // position (bestMove works on non-opening states)
+    let mid = CG.newGame();
+    for (let i = 0; i < 12; i++) {
+      if (mid.opening) {
+        mid = CG.applyOpening(mid, randLegalFor(mid, P1), randLegalFor(mid, P2)).state;
+      } else {
+        mid = CG.applyMove(mid, CG.legalMoves(mid)[0]).state;
+      }
+    }
+    // guarantee a non-opening mid-game position (bestMove refuses openings)
+    let midGuard = 0;
+    while (mid.opening && midGuard++ < 10) {
+      mid = CG.applyOpening(mid, randLegalFor(mid, P1), randLegalFor(mid, P2)).state;
+    }
+    for (let d = 1; d <= 5; d++) {
+      const m2 = AI.bestMove(mid, d);
+      check('difficulty ' + d + ': legal from mid-game', CG.legalMoves(mid).includes(m2));
+    }
+
+    // bestOpening must return a legal opening hole for either player
+    const fresh = CG.newGame();
+    for (const p of [P1, P2]) {
+      const oh = AI.bestOpening(fresh, p, 3);
+      check('bestOpening(' + p + '): legal hole',
+        oh != null && !fresh.burnt[p][oh] && fresh.houses[p][oh] > 0);
+    }
+
+    // timing sanity: Master (depth 4) must not take absurdly long
+    const t0 = Date.now();
+    AI.bestMove(mid, 5);
+    const ms = Date.now() - t0;
+    check('Master-level move computed in ' + ms + 'ms (<5s)', ms < 5000);
+
+    // AI-vs-AI playout at Master: legal + conserved, opening phase included
+    let st = CG.newGame();
+    let guard = 0;
+    while (!st.over && guard < 20000) {
+      let m;
+      if (st.opening) {
+        const h1 = AI.bestOpening(st, P1, 5);
+        const h2 = AI.bestOpening(st, P2, 5);
+        if (h1 == null || h2 == null) break;
+        if (!CG.legalMoves({ ...st, turn: P1 }).includes(h1)) throw new Error('bad P1 opening');
+        st = CG.applyOpening(st, h1, h2).state;
+      } else {
+        m = AI.bestMove(st, 5);
+        if (m == null) break;
+        if (!CG.legalMoves(st).includes(m)) throw new Error('AI played illegal move');
+        st = CG.applyMove(st, m).state;
+      }
+      if (CG.totalSeeds(st) !== 98) throw new Error('seed leak during AI playout');
+      guard++;
+    }
+    check('Master playout: legal + conserved for ' + guard + ' plies (over=' + st.over + ')', true);
+  } catch (e) {
+    check('AI: ' + e.message.split('\n')[0], false);
+  }
+}
+
+// ---------- 8. LAN sync layer (sync.js) ----------
+{
+  const S = require('./sync.js');
+
+  // digest: stable, clone-proof, and sensitive to every field class
+  const s = CG.newGame();
+  const d0 = S.stateDigest(s);
+  check('8: digest stable across clone', S.stateDigest(JSON.parse(JSON.stringify(s))) === d0);
+  const muts = [
+    st => { st.houses.p1[0]++; },
+    st => { st.houses.p2[3]--; },
+    st => { st.stores.p1++; },
+    st => { st.stores.p2 += 7; },
+    st => { st.burnt.p2[5] = true; },
+    st => { st.turn = P2; },
+    st => { st.round++; },
+    st => { st.opening = false; },
+    st => { st.over = true; st.winner = P1; },
+    st => { st.winner = P2; },
+  ];
+  check('8: every state-field change flips the digest',
+    muts.every(fn => { const t = JSON.parse(JSON.stringify(s)); fn(t); return S.stateDigest(t) !== d0; }));
+
+  // determinism: two games fed identical actions must stay bit-identical
+  {
+    let x = CG.newGame(), y = CG.newGame();
+    let steps = 0;
+    for (let k = 0; k < 400 && !x.over; k++) {
+      if (x.opening) {
+        const h1 = CG.legalMoves({ ...x, turn: P1 })[0];
+        const h2 = CG.legalMoves({ ...x, turn: P2 })[0];
+        x = CG.applyOpening(x, h1, h2).state;
+        y = CG.applyOpening(y, h1, h2).state;
+      } else {
+        const h = CG.legalMoves(x)[0];
+        x = CG.applyMove(x, h).state;
+        y = CG.applyMove(y, h).state;
+      }
+      if (S.stateDigest(x) !== S.stateDigest(y)) throw new Error('parallel games diverged at step ' + k);
+      steps++;
+    }
+    check('8: parallel deterministic games identical for ' + steps + ' plies', true);
+  }
+
+  // wire-level opening exchange: host resolves, guest verifies the digest
+  {
+    const h = CG.newGame(), g = CG.newGame();
+    const rh = CG.applyOpening(h, 2, 4);
+    const msg = { t: 'open', v: S.GAME_VERSION, h1: 2, h2: 4, d: S.stateDigest(rh.state), seq: 1 };
+    const rg = CG.applyOpening(g, msg.h1, msg.h2);
+    check('8: guest verifies host opening digest', S.stateDigest(rg.state) === msg.d);
+    check('8: seq accepts first message', S.seqOk(0, msg));
+  }
+
+  // sequence validation
+  check('8: seq in-order accepted', S.seqOk(0, { seq: 1 }) && S.seqOk(5, { seq: 6 }));
+  check('8: seq gap/replay/missing rejected',
+    !S.seqOk(0, { seq: 2 }) && !S.seqOk(1, { seq: 1 }) && !S.seqOk(0, {}));
+
+  // short codes: round-trip every message type
+  {
+    const cases = [
+      { t: 'hello', v: S.GAME_VERSION },
+      { t: 'move', v: S.GAME_VERSION, h: 4, d: 'abc123xyz', seq: 3 },
+      { t: 'choice', v: S.GAME_VERSION, h: 2, seq: 1 },
+      { t: 'open', v: S.GAME_VERSION, h1: 3, h2: 5, d: 'zz9kkk0qq', seq: 2 },
+      { t: 'reset', v: S.GAME_VERSION },
+    ];
+    let ok = true;
+    for (const m of cases) {
+      const back = S.decodeCode(S.encodeCode(m));
+      if (!back || back.t !== m.t) { ok = false; break; }
+      if (m.t === 'move' && (back.h !== m.h || back.d !== m.d.slice(0, 4))) { ok = false; break; }
+      if (m.t === 'open' && (back.h1 !== m.h1 || back.h2 !== m.h2 || back.d !== m.d.slice(0, 4))) { ok = false; break; }
+      if (m.t === 'hello' && back.v !== m.v) { ok = false; break; }
+      if (m.t === 'choice' && back.h !== m.h) { ok = false; break; }
+    }
+    check('8: codes round-trip for all message types', ok);
+    check('8: codes tolerate case & separators',
+      S.decodeCode(' m4 AB12 ').t === 'move' && S.decodeCode('K·3').h === 3 &&
+      S.decodeCode('O3-5').h2 === 5 && S.decodeCode('r').t === 'reset');
+    check('8: garbage codes rejected',
+      S.decodeCode('hello') === null && S.decodeCode('') === null &&
+      S.decodeCode('X9') === null && S.decodeCode('M9zzzz') === null);
+  }
+
+  // digest matching: full (WebRTC) and prefix (short-code) comparisons
+  check('8: digestMatch full & prefix',
+    S.digestMatch('abc123def', 'abc123def') && S.digestMatch('abc123def', 'abc1') &&
+    !S.digestMatch('abc123def', 'xyz1'));
+
+  // bestMove must refuse opening states (simultaneous picks use bestOpening)
+  {
+    global.CG = CG;
+    const AI = require('./ai.js');
+    check('8: bestMove returns null during opening', AI.bestMove(CG.newGame(), 3) === null);
+  }
+}
+
+console.log('\n' + passed + ' passed, ' + failed + ' failed');
+process.exit(failed ? 1 : 0);

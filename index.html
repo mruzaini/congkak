@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Congkak — Traditional Malay Board Game</title>
+<link rel="stylesheet" href="style.css?v=5">
+</head>
+<body>
+<header>
+  <h1>Congkak</h1>
+  <p class="tagline">Permainan traditional Melayu &mdash; authentic Southeast Asian rules</p>
+  <div class="controls">
+    <label for="mode">Mode:</label>
+    <select id="mode">
+      <option value="ai">vs Computer</option>
+      <option value="2p">2 Players (hot seat)</option>
+      <option value="lan">LAN 1v1</option>
+    </select>
+    <label class="diff-label" for="difficulty" id="difficultyLabel">AI: Medium</label>
+    <input type="range" id="difficulty" min="1" max="5" step="1" value="3"
+           aria-describedby="difficultyLabel">
+    <button id="newGame" class="btn">New Game</button>
+    <button id="rulesBtn" class="btn ghost">Rules</button>
+    <a class="btn ghost" href="history.html">History</a>
+  </div>
+</header>
+
+<main>
+  <!-- LAN 1v1 setup / live panel -->
+  <section id="lanPanel" class="hidden" aria-label="LAN game">
+    <div id="lanStatus">
+      <span class="dot" id="lanDot"></span>
+      <span id="lanStatusText">Not connected</span>
+      <button id="lanLeaveBtn" class="btn small ghost hidden">Leave</button>
+    </div>
+
+    <div id="lanSetup">
+      <div class="lan-buttons">
+        <button id="lanHostBtn" class="btn">Host game</button>
+        <button id="lanJoinBtn" class="btn ghost">Join game</button>
+      </div>
+
+      <p class="lan-how">Two phones, one Wi-Fi. The host sends a code, the guest replies with a code, then you&rsquo;re connected — no account, nothing leaves your network.</p>
+
+      <div id="lanHostBox" class="hidden">
+        <p class="lan-step"><strong>You are hosting — you play Player 1.</strong></p>
+        <p class="lan-step">1. Tap <strong>Copy code</strong> and send the invite to your opponent (WhatsApp, Notes, anything):</p>
+        <div class="blob-out">
+          <div class="blob-head">
+            <code class="blob-preview" id="lanInvitePreview" title="Tap to show the full code"></code>
+            <span class="blob-meta" id="lanInviteMeta"></span>
+          </div>
+          <div class="blob-actions">
+            <button id="lanCopyInvite" class="btn small" disabled>Copy code</button>
+            <button id="lanInviteToggle" class="linkbtn">Show full code</button>
+          </div>
+          <textarea id="lanInviteOut" class="hidden" readonly spellcheck="false" rows="4"></textarea>
+        </div>
+        <p class="lan-step">2. When they reply with their <strong>answer code</strong>, paste it below and press Connect:</p>
+        <div class="code-row">
+          <textarea id="lanAnswerIn" placeholder="Paste answer code…" spellcheck="false" rows="3"></textarea>
+          <button id="lanConnectBtn" class="btn small">Connect</button>
+        </div>
+      </div>
+
+      <div id="lanJoinBox" class="hidden">
+        <p class="lan-step"><strong>You are joining — you play Player 2.</strong></p>
+        <p class="lan-step">1. Paste the <strong>invite code</strong> the host sent you:</p>
+        <div class="code-row">
+          <textarea id="lanInviteIn" placeholder="Paste invite code…" spellcheck="false" rows="3"></textarea>
+          <button id="lanMakeAnswer" class="btn small">Get answer code</button>
+        </div>
+        <div id="lanAnswerOutBox" class="hidden">
+          <p class="lan-step">2. Tap <strong>Copy code</strong> and send the answer back to the host:</p>
+          <div class="blob-out">
+            <div class="blob-head">
+              <code class="blob-preview" id="lanAnswerPreview" title="Tap to show the full code"></code>
+              <span class="blob-meta" id="lanAnswerMeta"></span>
+            </div>
+            <div class="blob-actions">
+              <button id="lanCopyAnswer" class="btn small" disabled>Copy code</button>
+              <button id="lanAnswerToggle" class="linkbtn">Show full code</button>
+            </div>
+            <textarea id="lanAnswerOut" class="hidden" readonly spellcheck="false" rows="4"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <p class="lan-alt">Trouble connecting? <button id="lanCodeModeBtn" class="linkbtn">Play with paste-codes instead</button> — no direct connection needed; you just swap a short code after every turn.</p>
+      <p id="lanError" class="lan-error hidden"></p>
+    </div>
+
+    <div id="lanCodeBox" class="hidden">
+      <div class="lan-buttons" id="lanCodeRoleBtns">
+        <button id="lanCodeHostBtn" class="btn small">I&rsquo;m the host (Player 1)</button>
+        <button id="lanCodeGuestBtn" class="btn small ghost">I&rsquo;m the guest (Player 2)</button>
+      </div>
+      <p id="lanCodeRole" class="lan-step"></p>
+      <div id="codePendingBox" class="hidden">
+        <p class="lan-step">Codes for your opponent to paste (in order):</p>
+        <div id="codePendingList"></div>
+      </div>
+      <div class="code-row">
+        <label for="codeIn">Opponent's code:</label>
+        <input id="codeIn" placeholder="Paste code…" spellcheck="false" autocomplete="off">
+        <button id="codeApply" class="btn small">Apply</button>
+      </div>
+      <p id="codeHint" class="lan-step"></p>
+      <button id="lanCodeModeLeave" class="btn small ghost">Back to connection setup</button>
+    </div>
+  </section>
+
+  <div id="statusBar">
+    <span id="turnLabel" class="turn-label"></span>
+    <span id="roundLabel" class="round-label"></span>
+  </div>
+
+  <div id="board" aria-label="Congkak board">
+    <div class="store" id="storeP1">
+      <div class="store-name">Rumah</div>
+      <div class="store-count" id="storeCountP1">0</div>
+      <div class="store-owner" id="storeOwnerP1">Player 1</div>
+    </div>
+    <div class="grid" id="grid"><!-- holes injected by ui.js --></div>
+    <div class="store" id="storeP2">
+      <div class="store-name">Rumah</div>
+      <div class="store-count" id="storeCountP2">0</div>
+      <div class="store-owner" id="storeOwnerP2">Player 2</div>
+    </div>
+  </div>
+
+  <div id="legend">
+    <span class="pill" id="pillP1"></span>
+    <span class="hint hint-wide">Click a hole on <strong>your</strong> side to sow clockwise &middot; your Rumah is on your far left</span>
+    <span class="hint hint-narrow">Click a hole on <strong>your</strong> side to sow clockwise &middot; your Rumah is just below your row</span>
+    <span class="pill" id="pillP2"></span>
+  </div>
+
+  <div id="log" aria-live="polite"></div>
+</main>
+
+<div id="banner" role="status"></div>
+
+<!-- Rules modal -->
+<div class="overlay hidden" id="rulesOverlay">
+  <div class="modal">
+    <h2>Rules of Congkak</h2>
+    <div class="modal-body">
+      <h3>Setup</h3>
+      <ul>
+        <li>Two rows of 7 holes (<em>lubang</em>) and one large store (<em>Rumah</em>) at each end.</li>
+        <li>7 seeds in every hole (98 total). Each player owns the row nearer to them and one Rumah.</li>
+        <li>Goal: capture more seeds into your Rumah than your opponent.</li>
+      </ul>
+      <h3>Your turn</h3>
+      <ul>
+        <li>Take all seeds from any one hole on your side and sow them <strong>clockwise</strong>, one seed per hole.</li>
+        <li>You drop a seed into <strong>your own Rumah</strong> when you pass it, but you <strong>skip your opponent's Rumah</strong>.</li>
+      </ul>
+      <h3>Where the last seed lands</h3>
+      <ul>
+        <li><strong>Your Rumah:</strong> you play again.</li>
+        <li><strong>A hole that already had seeds</strong> (either side): pick up everything in that hole and keep sowing &mdash; this can chain several times.</li>
+        <li><strong>An empty hole on your side:</strong> capture the seeds in the hole <strong>directly opposite</strong> (plus your last seed) into your Rumah &mdash; but your turn ends.</li>
+        <li><strong>An empty hole on the opponent's side:</strong> your turn ends; the seed stays there.</li>
+      </ul>
+      <h3>Simultaneous opening</h3>
+      <ul>
+        <li>At the start of every round both players choose a hole on their own side at the same time, and both scoops resolve.</li>
+        <li>If an opening scoop ends in your own Rumah, you play again &mdash; if both earn it, Player 1 goes first. Otherwise the round's starting player continues.</li>
+      </ul>
+      <h3>Rounds &amp; burnt holes</h3>
+      <ul>
+        <li>A round ends when a player has no seeds left in their holes. The remaining seeds on the board are awarded to the opponent.</li>
+        <li>A new round starts: each player refills their holes with 7 seeds from their own Rumah, working from their left. Holes that cannot be filled to 7 are <strong>burnt</strong> &mdash; empty, skipped while sowing, and unusable by either player for that round.</li>
+        <li>The player who ran out first starts the next round.</li>
+        <li>The game ends when a player's side is completely burnt out &mdash; they cannot refill even one hole.</li>
+      </ul>
+      <p class="note">This implementation follows the traditional simultaneous opening. Congkak belongs to the Southeast Asian mancala family, but these are its own distinctive rules &mdash; not African mancala (Kalah/Oware).</p>
+    </div>
+    <div class="modal-actions">
+      <button id="rulesClose" class="btn">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Game over modal -->
+<div class="overlay hidden" id="overOverlay">
+  <div class="modal small">
+    <h2 id="overTitle">Game over</h2>
+    <p id="overText"></p>
+    <div class="modal-actions">
+      <button id="overNewGame" class="btn">Play again</button>
+    </div>
+  </div>
+</div>
+
+<script src="logic.js"></script>
+<script src="ai.js"></script>
+<script src="sync.js"></script>
+<script src="net.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
