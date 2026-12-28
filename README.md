@@ -6,6 +6,10 @@ Built with plain HTML, CSS and JavaScript. **No build step, no dependencies, and
 
 ![status](https://img.shields.io/badge/tests-72%2F72-brightgreen) ![deps](https://img.shields.io/badge/dependencies-none-blue)
 
+**Play online:** [congkak.ruzaini.stream](https://congkak.ruzaini.stream) — or the GitHub Pages mirror: <https://mruzaini.github.io/congkak/>
+
+> Playing over the hosted HTTPS version also enables WebRTC features that plain `http://` LAN serving can't use (e.g. QR pairing); LAN 1v1 still works exactly the same.
+
 ---
 
 ## Features
