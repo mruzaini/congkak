@@ -1,0 +1,156 @@
+# Congkak
+
+A playable implementation of **Congkak** — a traditional Southeast Asian board game from the Malay Peninsula. This is **not** a generic / African mancala (Kalah / Oware) clone; it follows Congkak's own distinctive rules: a simultaneous opening each round, chain sowing, captures into the *Rumah* (stores), and burnt holes.
+
+Built with plain HTML, CSS and JavaScript. **No build step, no dependencies, and no server-side game logic** — it is served as static files and runs entirely in the browser.
+
+![status](https://img.shields.io/badge/tests-72%2F72-brightgreen) ![deps](https://img.shields.io/badge/dependencies-none-blue)
+
+---
+
+## Features
+
+- **Single-player vs Computer** — an alpha–beta AI that searches the real rules engine, with five difficulty levels (Easy → Master).
+- **2 Players (hot seat)** — two people sharing one device.
+- **LAN 1v1** — play against another device on the same Wi‑Fi. Peer‑to‑peer over WebRTC, with a paste‑code fallback for routers that block P2P. There is no game server: only *actions* travel over the network, never game state (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+- **Authentic rules** — simultaneous opening, extra turns, chains, captures, burnt holes and round scoring. Full rules in [docs/RULES.md](docs/RULES.md) and in the in‑game **Rules** button.
+- **Mobile friendly** — responsive layout that stacks into portrait on phones.
+- **Zero dependencies** — vanilla JavaScript, no bundler, no package manager.
+
+---
+
+## Quick start
+
+The game is a set of static files. Serve the folder with any static web server. Python (preinstalled on most systems) is enough:
+
+```bash
+cd congkak
+python -m http.server 8090
+```
+
+Then open:
+
+- **On the same computer:** <http://localhost:8090>
+- **From a phone / other device on the same Wi‑Fi:** `http://<this-computer's-LAN-IP>:8090`
+  (find the IP with `ipconfig` on Windows or `ip a` / `ifconfig` on macOS/Linux — it usually looks like `192.168.x.y`).
+
+> Port `8090` is used here because `8080` is commonly taken; any free port works. If you serve from a different directory or port, the URLs change accordingly.
+
+Because the site is plain `http://` on a LAN, browser features that require a secure context (camera for QR pairing, the async Clipboard API) are unavailable — the UI already falls back to manual copy/paste and selectable text where needed.
+
+---
+
+## Modes
+
+Pick a mode from the **Mode** dropdown at the top:
+
+| Mode | Description |
+|------|-------------|
+| **vs Computer** | You vs the AI. The difficulty slider (1–5) is enabled. |
+| **2 Players (hot seat)** | Two humans on one device. The board and hints flip so the active player always faces "their" side. |
+| **LAN 1v1** | Two devices on the same network. See [LAN 1v1](#lan-1v1) below. |
+
+The **AI** difficulty slider is disabled in 2‑player and LAN modes (there is no computer opponent there).
+
+---
+
+## How to play (short version)
+
+- The board has **two rows of 7 holes** plus a large store (*Rumah*) at each end. Each hole starts with **7 seeds** (98 total).
+- On your turn, take **all** seeds from one hole on **your** side and sow them **clockwise**, one per hole, dropping one into **your own Rumah** as you pass it and **skipping your opponent's Rumah**.
+- Where the **last seed** lands decides what happens next:
+  - **Your Rumah** → you play again (extra turn).
+  - **A hole that already had seeds** (either side) → pick up everything in it and keep sowing (this can chain).
+  - **An empty hole on your side** → capture the seeds in the hole **directly opposite** (plus your last seed) into your Rumah; your turn ends.
+  - **An empty hole on the opponent's side** → your turn ends; the seed stays.
+- Each **round** begins with a **simultaneous opening**: both players choose a hole at the same time and both scoops resolve.
+- A round ends when a player has no seeds left in their holes; the remaining seeds on the board go to the opponent. Holes are then refilled with 7 seeds each from the player's own Rumah — holes that can't be filled are **burnt** (skipped while sowing) for that round.
+- The game ends when a player's side is completely burnt out; the winner is the one with more seeds.
+
+Full details, including the geometry and edge cases, are in [docs/RULES.md](docs/RULES.md).
+
+---
+
+## Project structure
+
+```
+congkak/
+├── index.html      Game page (board, controls, LAN panel, modals)
+├── history.html    Cultural history of the game (standalone page)
+├── style.css       All styling (responsive; bump ?v= cache-buster on change)
+├── logic.js        Pure rules engine — no DOM, no randomness, no clocks
+├── ai.js           Computer opponent (alpha-beta search over logic.js)
+├── sync.js         LAN message layer — digests, sequence numbers, paste-codes
+├── net.js          WebRTC transport (peer connection + blob packing)
+├── ui.js           All UI wiring, rendering, animation and LAN orchestration
+├── test.js         Node smoke tests for the rules engine + sync layer
+└── README.md       This file
+```
+
+The split is deliberate: `logic.js` is a **deterministic** engine (same inputs → same outputs, no randomness or time), which is what makes LAN sync possible — both devices replay the same actions and must end up with identical boards. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+---
+
+## LAN 1v1
+
+Two devices on the same Wi‑Fi play each other. The **host** device is always **Player 1**; the **guest** is **Player 2**.
+
+There are two ways to connect:
+
+### 1. WebRTC (primary)
+1. Host taps **Host game**, then sends the **invite code** to the guest (any app — WhatsApp, notes, etc.).
+2. Guest taps **Join game**, pastes the invite, taps **Get answer code**, and sends the **answer code** back.
+3. Host pastes the answer and taps **Connect**. The data channel opens and play begins.
+
+This is pure peer‑to‑peer with **no STUN/TURN servers** — only host candidates are exchanged, so traffic never leaves the local network.
+
+### 2. Paste‑codes (fallback)
+If the router blocks peer‑to‑peer, choose **Play with paste‑codes instead**. Each turn is encoded as a short code (e.g. `M4kf2` for a move, `K3` for an opening pick, `O35` for a resolved opening, `R` for a new game). Copy a code, send it by any means, and the opponent pastes it in. The UI keeps a pending list and hints so you always know what to send next.
+
+Both transports carry the **same messages**; only the carrier differs. Desync is detected via state digests and recovered automatically (WebRTC) or with a "both press New Game" prompt (paste‑codes).
+
+---
+
+## AI difficulty
+
+The computer opponent searches the real rules engine with alpha–beta pruning. Difficulty controls how deep it looks, how much random jitter it adds, and how likely it is to blunder:
+
+| Level | Name     | Search depth | Jitter | Blunder chance |
+|------:|----------|:------------:|:------:|:--------------:|
+| 1 | Easy   | 1 ply  | high   | 45% |
+| 2 | Casual | 2 plies | medium | 18% |
+| 3 | Medium | 2 plies | low    | 0% |
+| 4 | Strong | 3 plies | very low | 0% |
+| 5 | Master | 4 plies | none   | 0% |
+
+During the simultaneous opening the AI uses a single‑scoop heuristic instead of the full search (the opening can't be evaluated as one move).
+
+---
+
+## Testing
+
+The rules engine and sync layer are pure and exportable, so they can be tested under Node:
+
+```bash
+node test.js
+```
+
+This runs the full suite (rules, opening, chains, captures, rounds, burnt holes, AI sanity, and LAN sync: digests, sequence validation, code round‑trips). Expected output ends with `72 passed, 0 failed`.
+
+> If you don't have Node on your PATH, any JavaScript runtime that supports CommonJS `require` will do.
+
+---
+
+## Further documentation
+
+- **[docs/RULES.md](docs/RULES.md)** — the complete rule set as implemented, with board geometry.
+- **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** — how the code is organised, the deterministic‑engine design, and the LAN sync protocol.
+- **[CHANGELOG.md](CHANGELOG.md)** — version history.
+
+---
+
+## Notes & limits
+
+- The site is served over plain `http://` on a LAN, so secure‑context‑only browser APIs (camera/QR, async clipboard) are not used; the UI degrades gracefully to manual copy/paste.
+- LAN pairing is copy‑paste by design. True zero‑touch auto‑discovery would require a server or a secure context, which this project intentionally avoids.
+- This is a from‑scratch implementation for personal/family use. Add a `LICENSE` file if you intend to distribute it.
