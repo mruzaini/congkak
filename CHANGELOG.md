@@ -16,7 +16,8 @@ commit. From this point forward, changes should be recorded here.
     hole on your own side only captures if the sowing passed your own Rumah and came
     back to your side; otherwise the turn simply ends (*mati*). Opponent-side empty
     holes are *mati di kawasan lawan*. The engine tracks this with a `passedOwnStore`
-    flag; chains are kept as a clearly-documented house variant (JKKN is silent).
+    flag; chains are kept too — JKKN's *mati* rule fires only on *empty* holes, which
+    implies a non-empty landing keeps the turn alive.
   - **JKKN end-of-game scoring.** The game ends as soon as a player can no longer fill
     even one hole (Rumah holds fewer than 7 seeds at refill); the winner is decided by
     Rumah contents only, with the burnt-kampung count as tiebreak. (Previously: game

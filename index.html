@@ -174,6 +174,7 @@
       <h3>Where the last seed lands</h3>
       <ul>
         <li><strong>Your Rumah:</strong> extra turn — play again from any of your holes that still holds seeds.</li>
+        <li><strong>A hole that already held seeds</strong> (either side): pick up everything in it and keep sowing — this can <strong>chain</strong> several times.</li>
         <li><strong>An empty hole on your side after a full round</strong> (your sowing passed your own Rumah and came back to your side): <strong>capture</strong> (<em>tembak</em>) — take every seed from the hole directly opposite, plus your last seed, into your Rumah.</li>
         <li><strong>An empty hole on your side without a full round:</strong> the turn simply ends — <em>mati</em> ("dead"), no capture.</li>
         <li><strong>An empty hole on the opponent's side:</strong> the turn ends; nothing is captured.</li>
@@ -190,7 +191,7 @@
         <li>The player who ran out first starts the next round.</li>
         <li>The game ends as soon as a player can no longer fill even one hole (their Rumah holds fewer than 7 seeds). The player with <strong>more seeds in their Rumah</strong> wins; if the counts tie, the player with more burnt holes loses.</li>
       </ul>
-      <p class="note">One house variant: this implementation also keeps a turn alive as a <strong>chain</strong> when the last seed lands in a hole that already held seeds — pick everything up and keep sowing. The JKKN record does not describe chains; they are a familiar feature of kampung play, kept here because they make the game livelier.</p>
+      <p class="note">JKKN does not spell chains out, but its <em>mati</em> rule supports them: <em>mati</em> fires only when the last seed lands in an <em>empty</em> hole — so a last seed landing in a hole that already held seeds keeps the turn alive. This implementation takes that reading: pick everything up and keep sowing. Chains are also a familiar feature of kampung play, and they make the game livelier.</p>
       <p class="note">Rules and history follow the JKKN (National Department for Culture and Arts) record
       <a href="https://pemetaanbudaya.jkkn.gov.my/senibudaya/detail/1344" target="_blank" rel="noopener"><em>Congkak</em></a>.
       Congkak belongs to the Southeast Asian mancala family, but these are its own distinctive rules —

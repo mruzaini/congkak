@@ -62,6 +62,7 @@ JKKN's "special movement rules", mapped onto the engine:
 | Last seed lands in | Result |
 |--------------------|--------|
 | **Your own Rumah** | **Extra turn** — play again from any of your holes that still holds seeds. |
+| **A hole that already held seeds** (either side) | **Chain**: pick up everything in that hole and keep sowing from the next position — possibly several times. |
 | **An empty hole on your side, after a full round** (your sowing passed your own Rumah and came back to your side) | **Capture — *tembak***: take every seed from the hole **directly opposite**, plus your last seed, into your own Rumah. Turn ends. |
 | **An empty hole on your side, without a full round** | ***Mati* ("dead")** — the turn simply ends; no capture. |
 | **An empty hole on the opponent's side** | Turn ends; nothing is captured (*mati di kawasan lawan*). |
@@ -70,13 +71,16 @@ Captures only ever happen into an empty hole on **your own** side, and — per J
 a full round. The engine tracks this with a `passedOwnStore` flag that is set as soon as any
 seed of the turn (including chain re-sowings) lands in the mover's own Rumah.
 
-### Chains (house variant, not in the JKKN record)
+### Chains (implied by the *mati* rule)
 
-The JKKN record does not describe what happens when the last seed lands in a hole that
-already held seeds. This implementation keeps the familiar kampung variant: **chain** — pick
-up everything in that hole and keep sowing from the next position, possibly chaining several
-times. A chain that ends in your own Rumah grants an extra turn; a chain that ends in an empty
-hole on your side captures as above (the full-round flag stays set once the Rumah was passed).
+JKKN never spells chains out, but its *mati* rule supports them: *mati* fires only when the
+last seed lands in an **empty** hole on your side without a full round. The careful word
+"empty" implies the complement — a last seed landing in a hole that **already held seeds**
+is not *mati*, and the turn stays alive. This implementation takes that reading: **chain** —
+pick up everything in that hole and keep sowing from the next position, possibly chaining
+several times. A chain that ends in your own Rumah grants an extra turn; a chain that ends
+in an empty hole on your side captures as above (the full-round flag stays set once the
+Rumah was passed). Chains are also a familiar feature of kampung play.
 
 ## Simultaneous opening
 

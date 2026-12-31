@@ -17,7 +17,7 @@ Built with plain HTML, CSS and JavaScript. **No build step, no dependencies, and
 - **Single-player vs Computer** — an alpha–beta AI that searches the real rules engine, with five difficulty levels (Easy → Master).
 - **2 Players (hot seat)** — two people sharing one device.
 - **LAN 1v1** — play against another device on the same Wi‑Fi. Peer‑to‑peer over WebRTC, with a paste‑code fallback for routers that block P2P. There is no game server: only *actions* travel over the network, never game state (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
-- **Authentic rules** — following the JKKN record: simultaneous opening, clockwise sowing, *tembak* captures after a full round, *mati* turns, *terbakar* burnt holes and Rumah-only end scoring (plus chains as a documented house variant). Full rules in [docs/RULES.md](docs/RULES.md) and in the in‑game **Rules** button.
+- **Authentic rules** — following the JKKN record: simultaneous opening, clockwise sowing, *tembak* captures after a full round, *mati* turns, *terbakar* burnt holes and Rumah-only end scoring — plus chains, which JKKN's *mati* rule implies (it fires only on *empty* holes). Full rules in [docs/RULES.md](docs/RULES.md) and in the in‑game **Rules** button.
 - **Mobile friendly** — responsive layout that stacks into portrait on phones.
 - **Zero dependencies** — vanilla JavaScript, no bundler, no package manager.
 
@@ -64,7 +64,7 @@ The **AI** difficulty slider is disabled in 2‑player and LAN modes (there is n
 - On your turn, take **all** seeds from one hole on **your** side and sow them **clockwise**, one per hole, dropping one into **your own Rumah** as you pass it and **skipping your opponent's Rumah**.
 - Where the **last seed** lands decides what happens next:
   - **Your Rumah** → you play again (extra turn).
-  - **A hole that already had seeds** (either side) → pick up everything in it and keep sowing (this can chain — a house variant; JKKN is silent on it).
+  - **A hole that already had seeds** (either side) → pick up everything in it and keep sowing (this can chain — JKKN's *mati* rule fires only on *empty* holes, implying a non-empty landing keeps the turn alive).
   - **An empty hole on your side after a full round** (your sowing passed your own Rumah and came back) → **capture (*tembak*)**: take every seed from the hole **directly opposite**, plus your last seed, into your Rumah; your turn ends.
   - **An empty hole on your side without a full round** → ***mati*** — the turn simply ends, no capture.
   - **An empty hole on the opponent's side** → your turn ends; nothing is captured (*mati di kawasan lawan*).
