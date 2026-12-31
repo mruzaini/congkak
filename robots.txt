@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://congkak.ruzaini.stream/sitemap.xml
