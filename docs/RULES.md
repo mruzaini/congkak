@@ -1,12 +1,26 @@
 # Congkak — Rules
 
-This document describes the complete rule set as implemented by `logic.js`. It expands on the in‑game **Rules** modal with the exact geometry and edge cases the engine handles.
+This document describes the rule set of the game, based on the authoritative record of
+**Congkak** by JKKN (Jabatan Kebudayaan dan Kesenian Negara / National Department for Culture
+and Arts, Malaysia): <https://pemetaanbudaya.jkkn.gov.my/senibudaya/detail/1344>. It then maps
+that rule set onto the exact geometry and edge cases implemented by `logic.js`.
 
-> Congkak belongs to the Southeast Asian *mancala* family, but these are its own distinctive rules — **not** African mancala (Kalah / Oware). The differences that matter: the simultaneous opening, capture‑into‑an‑opposite‑empty‑hole, and burnt holes.
+> Congkak belongs to the Southeast Asian *mancala* family, but these are its own distinctive
+> rules — **not** African mancala (Kalah / Oware). JKKN highlights two differences that matter:
+> both players begin **simultaneously** on the first turn, and sowing runs **clockwise**
+> (many related games run counterclockwise).
 
-## Board and geometry
+## Board and terminology (JKKN)
 
-The board is drawn with the top player as **Player 2 (P2)** and the bottom player as **Player 1 (P1)**:
+- The board is elongated and boat-shaped, carved from hardwood (cengal or merbau), about
+  80 cm × 18 cm. Variations exist with 5, 7 or 9 village holes; **seven is the Malaysian
+  standard** — the board implemented here.
+- The small holes are called **kampung** ("villages"); the two large end holes are the
+  **rumah** ("houses"), also called **ibu** ("mothers"). Each player's rumah sits at their
+  far left.
+- The seeds (*biji congkak*) are glass marbles, red saga seeds, rubber seeds or any small
+  rounded object; traditionally **7 per hole** (5 or 9 in other variations).
+- On screen, the top player is **Player 2 (P2)** and the bottom player is **Player 1 (P1)**:
 
 ```
         T0  T1  T2  T3  T4  T5  T6      <- P2 holes (top row)
@@ -17,11 +31,10 @@ The board is drawn with the top player as **Player 2 (P2)** and the bottom playe
    E (east, right end)  = P2's Rumah
 ```
 
-- Each player owns the row **nearer to them** and one **Rumah** (store).
-- P1 sits at the bottom, so P1's Rumah is on P1's far left (the west end, `W`).
-- P2 sits at the top, so P2's far left is the east end (`E`).
+- P1 sits at the bottom, so P1's rumah is on P1's far left (the west end, `W`); P2's far
+  left is the east end (`E`).
 
-Sowing is **clockwise**. The 16 positions form a ring; starting at P1's leftmost hole `B0`, the ring order is:
+Sowing is **clockwise**. The 16 positions form a ring; starting at P1's leftmost hole `B0`:
 
 ```
  0:B0  1:W  2:T0  3:T1  4:T2  5:T3  6:T4  7:T5  8:T6  9:E
@@ -32,52 +45,82 @@ A player sows into **their own Rumah** but **skips the opponent's Rumah**.
 
 ## Setup
 
-- 7 seeds in every hole → **98 seeds** total.
-- Both Rumah start empty.
+- 7 seeds in every hole → **98 seeds** total. Both Rumah start empty.
 - The game starts in the **opening** phase (see below).
 
 ## Your turn
 
-Take **all** seeds from any one hole on your side and sow them **clockwise**, one seed per hole. You drop a seed into your own Rumah when you pass it, but you skip your opponent's Rumah entirely (it never receives a seed from you).
+Take **all** seeds from any one kampung on your side and sow them **clockwise**, one seed per
+hole. You drop a seed into your own Rumah when you pass it, but you skip your opponent's Rumah
+entirely. If your turn comes but none of your kampungs holds seeds, your turn passes
+automatically to the opponent (JKKN general rule).
 
 ### Where the last seed lands
 
-After sowing, resolve the hole/receiving position that received the **final** seed:
+JKKN's "special movement rules", mapped onto the engine:
 
 | Last seed lands in | Result |
 |--------------------|--------|
-| **Your own Rumah** | **Extra turn** — you play again (if you still have seeds on the board). |
-| **A hole that already had seeds** (either side) | **Chain** — pick up everything in that hole and keep sowing from the next position. This can chain several times. |
-| **An empty hole on your side** | **Capture** — take the seeds in the hole **directly opposite** yours, *plus your last seed*, into your own Rumah. Your turn ends. |
-| **An empty hole on the opponent's side** | Turn ends; the seed stays in that hole. |
+| **Your own Rumah** | **Extra turn** — play again from any of your holes that still holds seeds. |
+| **An empty hole on your side, after a full round** (your sowing passed your own Rumah and came back to your side) | **Capture — *tembak***: take every seed from the hole **directly opposite**, plus your last seed, into your own Rumah. Turn ends. |
+| **An empty hole on your side, without a full round** | ***Mati* ("dead")** — the turn simply ends; no capture. |
+| **An empty hole on the opponent's side** | Turn ends; nothing is captured (*mati di kawasan lawan*). |
 
-A chain that ends in your own Rumah grants an extra turn as above. Captures only happen into an empty hole on **your own** side.
+Captures only ever happen into an empty hole on **your own** side, and — per JKKN — only after
+a full round. The engine tracks this with a `passedOwnStore` flag that is set as soon as any
+seed of the turn (including chain re-sowings) lands in the mover's own Rumah.
+
+### Chains (house variant, not in the JKKN record)
+
+The JKKN record does not describe what happens when the last seed lands in a hole that
+already held seeds. This implementation keeps the familiar kampung variant: **chain** — pick
+up everything in that hole and keep sowing from the next position, possibly chaining several
+times. A chain that ends in your own Rumah grants an extra turn; a chain that ends in an empty
+hole on your side captures as above (the full-round flag stays set once the Rumah was passed).
 
 ## Simultaneous opening
 
-Every round begins with the **simultaneous opening**: both players choose a hole on their own side **at the same time**, and both scoops resolve.
+JKKN: the game begins with **both players simultaneously** selecting one kampung on their own
+side and picking up all its seeds. Every round of this game begins the same way:
 
-- The two scoops resolve one after the other on the live board (as would physically happen when two people sow at the same moment). Chains and captures inside a scoop work as usual.
-- If P1's scoop empties P2's chosen hole (a capture landing exactly there), P2's opening scoop simply has no seeds to sow.
-- If an opening scoop ends in that player's own Rumah, they may play again. **If both earn an extra turn, Player 1 goes first.** Otherwise the round's starting player continues.
+- Both players choose a hole on their own side **at the same time**; both scoops resolve.
+- The two scoops resolve one after the other on the live board (as would physically happen
+  when two people sow at the same moment). Chains and captures inside a scoop work as usual.
+- If P1's scoop empties P2's chosen hole (a capture landing exactly there), P2's opening
+  scoop simply has no seeds to sow.
+- If an opening scoop ends in that player's own Rumah, they may play again. **If both earn an
+  extra turn, Player 1 goes first.** Otherwise the round's starting player continues.
 
-In the UI this is presented as both players picking a hole; in 2‑player and LAN modes the picks resolve together once both are in.
+In the UI this is presented as both players picking a hole; in 2‑player and LAN modes the
+picks resolve together once both are in.
 
 ## Rounds and burnt holes
 
-- A **round** ends when a player has **no seeds left in their holes**. The remaining seeds on the board are awarded to the **opponent** of the player who ran out.
-- A **new round** starts: each player refills their holes with **7 seeds each from their own Rumah**, working from their own left.
-  - Holes that **cannot be filled to 7** are **burnt**: they are empty, skipped while sowing, and unusable by either player for that round.
+- A **round** ends when a player has **no seeds left in their holes**. The remaining seeds on
+  the board are awarded to the **opponent** of the player who ran out.
+- A **new round** starts: each player refills their kampungs with **7 seeds each from their
+  own Rumah**, working from their own left.
+  - Holes that **cannot be filled to 7** are **burnt** (*terbakar*): they are empty, skipped
+    while sowing, and unusable for that round. JKKN: a kampung that cannot be filled "is
+    considered burnt and may no longer be used in subsequent rounds".
   - Leftover seeds stay in the Rumah.
-- The player who **ran out first** starts the next round.
-- Each new round again begins with the simultaneous opening.
+- The player who **ran out first** starts the next round, and each new round again begins with
+  the simultaneous opening.
 
-## Ending the game
+## Ending the game (JKKN scoring)
 
-The game ends when a player's side is **completely burnt out** — they cannot refill even one hole (their Rumah had fewer than 7 seeds at refill time).
+JKKN: the game continues **until one player no longer has enough seeds to fill even one
+kampung** — i.e. at refill time their Rumah holds fewer than 7 seeds. Then:
 
-- If only one side is fully burnt, that side loses.
-- If both sides are fully burnt, the winner is the player with more seeds (Rumah contents plus seeds still in holes); a tie is a draw.
+- the seeds inside each **Rumah** are counted;
+- the player with **more seeds in their Rumah** wins;
+- if the Rumah counts tie, the player with **more burnt kampungs** is considered the loser
+  (if the burnt counts also tie, the game is a draw).
+
+In the engine this is the `stuck` check in `endRound`: as soon as either player's Rumah holds
+fewer than 7 seeds at a round transition, the game ends, the board is cleared, and the winners
+are decided by Rumah contents with the burnt-hole tiebreak. Note that the seeds resting in
+holes at that moment do **not** count — only the Rumah contents, per JKKN.
 
 ## Engine API (for reference)
 
@@ -112,3 +155,12 @@ The state object shape is:
   winner: 'p1' | 'p2' | null,
 }
 ```
+
+## Source
+
+- JKKN (National Department for Culture and Arts, Malaysia), *Pemetaan Budaya* —
+  ["Congkak", Permainan Tradisional](https://pemetaanbudaya.jkkn.gov.my/senibudaya/detail/1344).
+  Compiled by Amsalib bin Pisali (Fakulti Muzik dan Seni Persembahan, UPSI). Used here for the
+  terminology (kampung/rumah/ibu, mati, tembak, terbakar), the simultaneous opening, the
+  clockwise sowing direction, the full-round capture condition, the burnt-hole refill rule and
+  the Rumah-only end scoring.

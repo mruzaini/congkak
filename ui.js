@@ -855,7 +855,8 @@
     $('overText').textContent =
       'Final Rumah — ' + playerName(P1) + ': ' + state.stores[P1] +
       '  ·  ' + playerName(P2) + ': ' + state.stores[P2] + '. ' +
-      (w == null ? 'Both sides burnt out.' : "The opponent's side is completely burnt out.");
+      (w == null ? 'Dead heat — both sides burnt out and the Rumah counts are level.'
+                 : 'The game ends when a side can no longer fill a hole — the Rumah counts decide.');
     $('overOverlay').classList.remove('hidden');
     log('Game over — ' + (w == null ? 'draw.' : playerName(w) + ' wins!'), 'round');
   }

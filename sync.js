@@ -14,7 +14,7 @@
 const CGSync = (() => {
   'use strict';
 
-  const GAME_VERSION = 4; // bump when message shapes or rules change
+  const GAME_VERSION = 5; // bump when message shapes or rules change
 
   /* ---------- state digest (cyrb53, 53-bit, base36) ---------- */
 

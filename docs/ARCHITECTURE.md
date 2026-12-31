@@ -41,7 +41,7 @@ How the code is organised and why the LAN multiplayer works without a server.
 | `ui.js` | Everything DOM: board rendering, clicks, animation, mode switching, and orchestrating LAN send/receive. |
 | `index.html` | Page structure: board, controls, LAN setup panel, modals. Loads the scripts in order. |
 | `style.css` | All styling, including the responsive/mobile layout. |
-| `history.html` | Standalone cultural‑history page. |
+| `history.html` | Standalone cultural‑history page, rewritten from the JKKN (National Department for Culture and Arts) record. |
 | `test.js` | Node smoke tests for `logic.js`, `ai.js`, `sync.js` and `qr.js`. |
 
 Scripts are loaded in dependency order in `index.html`:
@@ -130,18 +130,18 @@ Codes are matched case‑insensitively and tolerate separators; digests keep the
 `test.js` runs under Node and covers:
 
 1. Opening move + chain behaviour.
-2. Captures and turn ending.
+2. JKKN capture gating: *tembak* only after a full round, *mati* (no capture) without one, and turn ending.
 3. Extra turns.
 4. Round transitions, refills and burnt holes.
-5. Game end and winner determination.
+5. JKKN game end: a side that can't fill one hole ends the game; Rumah-only scoring with the burnt-kampung tiebreak.
 6. Seed conservation across many random plies.
 7. AI sanity (returns legal moves, refuses opening).
 8. LAN sync: digest determinism/sensitivity, 400‑ply parallel‑game identity, guest digest verification, seq validation, code round‑trips (all types, case/separator tolerance, garbage rejection), `digestMatch`, and `bestMove` refusing the opening.
 9. QR encoder: version selection, matrix structure (finder corners, dark module), mask range, high‑version sizing, and byte‑capacity table values.
 
-Run with `node test.js`; expect `78 passed, 0 failed`.
+Run with `node test.js`; expect `82 passed, 0 failed`.
 
 ## Versioning notes
 
-- `sync.js` has a `GAME_VERSION` (currently `4`) — bump it when message shapes or rules change, so mismatched peers are rejected by the `hello` handshake.
+- `sync.js` has a `GAME_VERSION` (currently `5`) — bump it when message shapes or rules change, so mismatched peers are rejected by the `hello` handshake.
 - `style.css` is referenced with a `?v=N` cache‑buster in both HTML files — bump `N` whenever the stylesheet changes, so clients don't serve a stale copy.

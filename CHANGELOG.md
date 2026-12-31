@@ -8,6 +8,31 @@ commit. From this point forward, changes should be recorded here.
 
 ## [Unreleased]
 
+### Changed
+- **Rules aligned with JKKN** (National Department for Culture and Arts, Malaysia,
+  [Pemetaan Budaya #1344](https://pemetaanbudaya.jkkn.gov.my/senibudaya/detail/1344)) —
+  the authoritative national-heritage record of Congkak:
+  - **Capture (*tembak*) now requires a full round.** Landing the last seed in an empty
+    hole on your own side only captures if the sowing passed your own Rumah and came
+    back to your side; otherwise the turn simply ends (*mati*). Opponent-side empty
+    holes are *mati di kawasan lawan*. The engine tracks this with a `passedOwnStore`
+    flag; chains are kept as a clearly-documented house variant (JKKN is silent).
+  - **JKKN end-of-game scoring.** The game ends as soon as a player can no longer fill
+    even one hole (Rumah holds fewer than 7 seeds at refill); the winner is decided by
+    Rumah contents only, with the burnt-kampung count as tiebreak. (Previously: game
+    ended only when a side was fully burnt out and hole seeds counted.)
+  - `sync.js` `GAME_VERSION` bumped 4 → 5 (rules change — stale peers get an explicit
+    version-mismatch error instead of silent divergence).
+  - In-game **Rules** modal, `docs/RULES.md`, and README rewritten with JKKN
+    terminology (kampung / rumah / ibu, mati, tembak, terbakar) and JKKN as the cited
+    source.
+- **`history.html` rewritten from the JKKN record** — ancient roots (Jordan limestone,
+  c. 5000–7000 BC), spread via Arab traders, 15th-century Melaka, the *congak*
+  (mental calculation) etymology, board and seeds (cengal/merbau, 80 × 18 cm, 5/7/9-hole
+  variants), social history (nobility vs commoners, Melaka's Indian Peranakan and Baba
+  Nyonya communities), regional names (congklak, sungka, warri/awari), functions and
+  roles, and a timeline — plus the JKKN-cited references.
+
 ### Added
 - **QR pairing for LAN connections.** Host invite and guest answer blobs can be
   exchanged as QR codes (`qr.js` — a zero-dependency byte-mode QR encoder,

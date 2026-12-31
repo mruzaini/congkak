@@ -86,6 +86,9 @@ const CG = (() => {
   }
 
   /* Simulate one full turn (sow + chains + capture + extra turn).
+   * Capture follows JKKN: it requires a full round (the sowing must have
+   * passed the player's own Rumah); landing in an empty hole on your own
+   * side without a full round is "mati" — the turn simply ends.
    * Returns { state, events, extraTurn } without touching the input.
    * `asPlayer` overrides state.turn — needed for the simultaneous opening,
    * where both players scoop while state.turn names only the starter. */
@@ -101,6 +104,7 @@ const CG = (() => {
     let ring = holeRing(player, holeIdx);
     let lastRing = ring;
     let chainSteps = 0;
+    let passedOwnStore = false; // JKKN: a capture ("tembak") needs a full round
 
     for (;;) {
       // sow `seeds` one by one, clockwise, skipping opponent Rumah + burnt holes
@@ -110,6 +114,7 @@ const CG = (() => {
         seeds--;
         lastRing = ring;
         const pos = ringToPos(ring);
+        if (pos.kind === 'store' && pos.player === player) passedOwnStore = true;
         events.push(pos.kind === 'store'
           ? { type: 'drop', store: pos.player, seeds: 1 }
           : { type: 'drop', player: pos.player, i: pos.i, seeds: 1 });
@@ -132,8 +137,9 @@ const CG = (() => {
           continue; // ring stays; next loop iteration advances past it
         }
         // hole was empty before the drop
-        if (pos.player === player) {
-          // capture: opposite hole's seeds + the last seed -> own Rumah
+        if (pos.player === player && passedOwnStore) {
+          // capture (JKKN "tembak"): a full round was sown — the last seed
+          // takes the opposite hole's seeds + itself into own Rumah
           const opp = other(player);
           const taken = s.houses[opp][pos.i];
           s.houses[opp][pos.i] = 0;
@@ -141,6 +147,9 @@ const CG = (() => {
           s.stores[player] += taken + 1;
           events.push({ type: 'capture', from: { player: opp, i: pos.i }, last: { player, i: pos.i }, taken, total: taken + 1 });
         }
+        // otherwise the turn ends and the seed stays in the hole:
+        //  - own side without a full round  -> JKKN "mati" (no capture)
+        //  - opponent's side                -> JKKN "mati di kawasan lawan"
         return { state: s, events, extraTurn: false };
       }
       // last seed in opponent's Rumah cannot happen (it is skipped)
@@ -169,8 +178,15 @@ const CG = (() => {
 
   const allBurnt = s => s.burnt[P1].every(Boolean) || s.burnt[P2].every(Boolean);
 
-  /* End the current round: award remaining seeds, redistribute, and
-   * decide whether the game is over. Mutates `s`. */
+  /* End the current round: award remaining seeds, refill, and decide
+   * whether the game is over. Mutates `s`.
+   *
+   * Game-over + scoring follow the JKKN (National Department for Culture
+   * and Arts) description of congkak: the game ends as soon as a player
+   * can no longer fill even one hole from their Rumah (fewer than 7 seeds
+   * at refill time); the winner is the player with more seeds in their
+   * Rumah; if the Rumah counts tie, the player with more burnt holes
+   * loses. */
   function endRound(s) {
     const mover = s.turn, opp = other(mover);
     const moverEmpty = housesEmpty(s, mover);
@@ -187,6 +203,23 @@ const CG = (() => {
     else if (oppEmpty && !moverEmpty) loser = opp;
     else loser = s.stores[mover] <= s.stores[opp] ? mover : opp; // both empty
 
+    // JKKN: the game ends when a player can no longer fill even one hole
+    const stuck = [P1, P2].filter(p => s.stores[p] < SEEDS_PER_HOLE);
+    if (stuck.length > 0) {
+      s.over = true;
+      for (const p of [P1, P2]) s.houses[p].fill(0); // board seeds were collected above
+      const t1 = s.stores[P1], t2 = s.stores[P2];
+      if (t1 !== t2) {
+        s.winner = t1 > t2 ? P1 : P2;
+      } else {
+        // tie on Rumah contents -> the player with more burnt holes loses
+        const b1 = 7 - Math.floor(s.stores[P1] / SEEDS_PER_HOLE);
+        const b2 = 7 - Math.floor(s.stores[P2] / SEEDS_PER_HOLE);
+        s.winner = b1 === b2 ? null : (b1 > b2 ? P2 : P1);
+      }
+      return { loser, winner: s.winner, over: s.over };
+    }
+
     for (const p of [P1, P2]) {
       s.houses[p].fill(0);
       refill(s, p);
@@ -195,17 +228,7 @@ const CG = (() => {
     s.turn = loser;
     s.opening = true; // each round begins with the simultaneous opening
 
-    // game ends when a side is completely burnt out (cannot refill even
-    // one hole, i.e. their Rumah had fewer than 7 seeds)
-    if (s.burnt[P1].every(Boolean) && s.burnt[P2].every(Boolean)) {
-      s.over = true;
-      const t1 = sumHoles(s, P1) + s.stores[P1];
-      const t2 = sumHoles(s, P2) + s.stores[P2];
-      s.winner = t1 === t2 ? null : (t1 > t2 ? P1 : P2);
-    } else if (s.burnt[P1].every(Boolean)) { s.over = true; s.winner = P2; }
-    else if (s.burnt[P2].every(Boolean)) { s.over = true; s.winner = P1; }
-
-    return { loser, winner: s.winner, over: s.over };
+    return { loser, winner: null, over: false };
   }
 
   /* Apply a move for the current player.

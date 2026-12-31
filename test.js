@@ -48,20 +48,33 @@ function randLegalFor(s, p) {
   check('extra turn: seeds conserved', CG.totalSeeds(r.state) === 98);
 }
 
-// ---------- 3. Capture: last seed in own empty hole takes opposite hole ----------
+// ---------- 3. Capture (JKKN "tembak") needs a full round; else "mati" ----------
 {
   const s = CG.newGame();
-  // custom position: P1 has B1=1, B2=2; P2 has T0=3, rest 0
-  s.houses[P1] = [0, 1, 2, 0, 0, 0, 0];
-  s.houses[P2] = [3, 0, 0, 0, 0, 0, 0];
-  const r = CG.simulateTurn(s, 1); // pick B1 (1 seed) -> drops into empty B0 -> capture
+  // custom position: P1 has B1=15; P2 has T1=3, rest 0.
+  // 15 seeds from B1 run one full ring past the own Rumah (W) and the last
+  // seed lands back in the emptied B1 -> capture of the opposite hole (T1).
+  s.houses[P1] = [0, 15, 0, 0, 0, 0, 0];
+  s.houses[P2] = [0, 3, 0, 0, 0, 0, 0];
+  const r = CG.simulateTurn(s, 1);
   const cap = r.events.find(e => e.type === 'capture');
-  check('capture event fired', !!cap);
-  check('capture took opposite hole (T0) + last seed = 4', cap && cap.total === 4);
-  check('capture: P1 rumah = 4', r.state.stores[P1] === 4);
-  check('capture: T0 emptied', r.state.houses[P2][0] === 0);
+  check('full-round capture event fired', !!cap);
+  check('capture took opposite hole (T1 = 3+1 sown) + last seed = 5', cap && cap.total === 5);
+  check('capture: P1 rumah = 6 (1 sown into W + 5 captured)', r.state.stores[P1] === 6);
+  check('capture: T1 emptied', r.state.houses[P2][1] === 0);
   check('capture: own hole emptied (last seed moved to Rumah)', r.state.houses[P1][1] === 0);
   check('capture: turn not extra', r.extraTurn === false);
+
+  // JKKN "mati": last seed in an empty own hole WITHOUT a full round -> no capture
+  const s3 = CG.newGame();
+  s3.houses[P1] = [0, 1, 2, 0, 0, 0, 0];
+  s3.houses[P2] = [3, 0, 0, 0, 0, 0, 0];
+  const r3 = CG.simulateTurn(s3, 1); // scoop B1 (1 seed) -> drops into empty B0,
+                                     // own side, but the own Rumah was never passed
+  check('mati: no capture without a full round', !r3.events.some(e => e.type === 'capture'));
+  check('mati: the seed stays in the hole', r3.state.houses[P1][0] === 1);
+  check('mati: opposite hole untouched', r3.state.houses[P2][0] === 3);
+  check('mati: turn not extra', r3.extraTurn === false);
 }
 
 // ---------- 4. Burnt holes are skipped while sowing ----------
@@ -79,7 +92,7 @@ function randLegalFor(s, p) {
   check('no extra turn', r.extraTurn === false);
 }
 
-// ---------- 5. Round end: remaining seeds awarded, refill, burnt holes ----------
+// ---------- 5. Round end + JKKN game-over scoring ----------
 {
   const s = CG.newGame();
   // P1 nearly out: B0=1 only, rumah holds 3. P2 full.
@@ -88,11 +101,12 @@ function randLegalFor(s, p) {
   s.stores[P1] = 3;
   const before = CG.totalSeeds(s);
   const r = CG.applyMove(s, 0); // P1's last seed drops into own Rumah -> extra turn,
-                                // but P1 has no seeds left in holes -> round ends anyway
+                                // but P1 has no seeds left in holes -> round ends
   check('move triggers round end', r.flow.kind === 'round');
-  check('round number incremented', r.state.round === 2);
-  check('P1 completely burnt -> game over', r.state.over === true);
-  check('P2 wins', r.state.winner === P2);
+  check('P1 rumah 4 < 7 -> cannot refill even one hole -> game over', r.state.over === true);
+  check('JKKN scoring: more Rumah seeds wins (P2: 49 vs P1: 4)', r.state.winner === P2);
+  check('board holes cleared at game over',
+    CG.sumHoles(r.state, P1) === 0 && CG.sumHoles(r.state, P2) === 0);
   check('seeds conserved through round end', CG.totalSeeds(r.state) === before);
 }
 
@@ -165,12 +179,13 @@ function randLegalFor(s, p) {
 
   // Only P2's opening ends in the Rumah -> P2 moves next
   const b = CG.newGame();
-  b.houses[CG.P1] = [0, 0, 0, 2, 0, 0, 0]; // B3: 2 seeds -> B2, B1 (empty, own side) -> capture, no extra
+  b.houses[CG.P1] = [0, 0, 0, 2, 0, 0, 0]; // B3: 2 seeds -> B2, B1 (empty, own side,
+                                           // no full round) -> "mati", no capture
   b.houses[CG.P2] = [7, 0, 0, 0, 0, 0, 0]; // T0: seeds run to Rumah -> extra
   const beforeB = CG.totalSeeds(b);
   const rb = CG.applyOpening(b, 3, 0);
   check('6c: P2 extra turn -> P2 moves next', rb.state.turn === P2);
-  check('6c: capture happened inside opening', rb.events.some(e => e.type === 'capture'));
+  check('6c: P1 opening mati (no full round) -> no capture', !rb.events.some(e => e.type === 'capture'));
   check('6c: opening conserved', CG.totalSeeds(rb.state) === beforeB);
 
   // applyMove is refused while the opening phase is active
