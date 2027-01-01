@@ -877,7 +877,8 @@
     clearSelections();
     els.log.innerHTML = '';
     $('overOverlay').classList.add('hidden');
-    log('New game — 7 seeds per hole. ' + playerName(state.turn) + ' starts.', 'round');
+    const starter = playerName(state.turn);
+    log('New game — 7 seeds per hole. ' + (starter === 'You' ? 'You start.' : starter + ' starts.'), 'round');
     renderAll();
     updateCodeHint();
     maybeAI();
