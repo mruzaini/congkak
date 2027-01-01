@@ -492,6 +492,7 @@
 
   function lanDrop(reason) {
     if (!isLAN() || lan.codeMode) return;
+    if (!lan.peer) return; // already torn down — ignore duplicate close events
     lan.connected = false;
     lan.queue.length = 0;
     lan.peer = null;

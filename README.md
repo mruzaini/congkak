@@ -4,7 +4,7 @@ A playable implementation of **Congkak** — a traditional Southeast Asian board
 
 Built with plain HTML, CSS and JavaScript. **No build step, no dependencies, and no server-side game logic** — it is served as static files and runs entirely in the browser.
 
-![status](https://img.shields.io/badge/tests-82%2F82-brightgreen) ![deps](https://img.shields.io/badge/dependencies-none-blue)
+![status](https://img.shields.io/badge/tests-108%2F108-brightgreen) ![deps](https://img.shields.io/badge/dependencies-none-blue)
 
 **Play online:** [congkak.ruzaini.stream](https://congkak.ruzaini.stream) — or the GitHub Pages mirror: <https://mruzaini.github.io/congkak/>
 
@@ -149,7 +149,7 @@ The rules engine and sync layer are pure and exportable, so they can be tested u
 node test.js
 ```
 
-This runs the full suite (rules, opening, chains, captures, rounds, burnt holes, AI sanity, LAN sync: digests, sequence validation, code round‑trips, compact pairing records, and QR encoder structure). Expected output ends with `100 passed, 0 failed`.
+This runs the full suite (rules, opening, chains, captures, rounds, burnt holes, AI sanity, LAN sync: digests, sequence validation, code round‑trips, compact pairing records, peer-connection lifecycle, and QR encoder↔decoder interop). Expected output ends with `108 passed, 0 failed`.
 
 > If you don't have Node on your PATH, any JavaScript runtime that supports CommonJS `require` will do.
 

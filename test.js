@@ -507,6 +507,67 @@ const jsQR = typeof jsQRmod === 'function' ? jsQRmod
     check('11: jsQR decodes long payload', d3 && d3.data === long);
   }
 
+})();
+
+// ---------- 12. Peer lifecycle: transient 'disconnected' gets a grace period ----------
+(async () => {
+  // Stub RTCPeerConnection — net.js uses the bare global, so a fake lets us
+  // drive connection-state transitions without a real network. A short
+  // dropGraceMs keeps the test fast while exercising the same code path.
+  class FakeRTC {
+    constructor() {
+      this.connectionState = 'new';
+      this.iceGatheringState = 'complete';
+      this.localDescription = null;
+      this.onconnectionstatechange = null;
+      FakeRTC.last = this;
+    }
+    addEventListener(type, fn) { if (type === 'icegatheringstatechange') fn({}); }
+    createDataChannel() {
+      return { readyState: 'open', onopen: null, onclose: null, onmessage: null, send() {}, close() {} };
+    }
+    async createOffer() { return { type: 'offer', sdp: '' }; }
+    async createAnswer() { return { type: 'answer', sdp: '' }; }
+    async setLocalDescription(d) { this.localDescription = d; }
+    async setRemoteDescription(d) { this.localDescription = d; }
+    close() { this.connectionState = 'closed'; }
+  }
+  const realRTC = global.RTCPeerConnection;
+  global.RTCPeerConnection = FakeRTC;
+  try {
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const closes = [];
+    const peer = CGNet.createPeer(true, { onClose: r => closes.push(r) }, { dropGraceMs: 60 });
+    const pc = FakeRTC.last;
+    const fire = st => { pc.connectionState = st; if (pc.onconnectionstatechange) pc.onconnectionstatechange(); };
+
+    fire('connected');
+    fire('disconnected');               // transient drop — grace period starts
+    check('12: disconnected does not drop immediately', closes.length === 0);
+    fire('connected');                  // recovery — grace period cancelled
+    await sleep(150);
+    check('12: recovery within grace cancels the drop', closes.length === 0);
+
+    fire('disconnected');               // drop again, no recovery this time
+    await sleep(200);                   // grace expired (60ms)
+    check('12: unresolved disconnected drops after grace',
+      closes.length === 1 && closes[0] === 'disconnected');
+
+    closes.length = 0;
+    fire('connected');
+    fire('failed');                     // terminal — no grace period
+    check('12: failed drops immediately', closes.length === 1 && closes[0] === 'failed');
+
+    closes.length = 0;
+    fire('connected');
+    fire('disconnected');               // grace period starts...
+    peer.close();                       // ...but an explicit close cancels it
+    await sleep(150);
+    check('12: close() cancels a pending drop', closes.length === 0);
+  } finally {
+    global.RTCPeerConnection = realRTC;
+  }
+
   console.log('\n' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed ? 1 : 0);
 })();

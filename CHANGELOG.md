@@ -41,6 +41,21 @@ commit. From this point forward, changes should be recorded here.
   automatically falls back to the full SDP. Verified with a real-browser
   loopback test (`lan_test.html`) on Chrome and Firefox.
 
+### Fixed
+- **LAN games no longer drop on brief connection hiccups.** `net.js` treated
+  the WebRTC `disconnected` state as terminal, but per spec it is transient
+  (Wi-Fi blips, adapter switches, phone roaming) — a few seconds of packet
+  loss ended a live game with "Opponent disconnected". `disconnected` now
+  gets a 4-second grace period (`DROP_GRACE_MS`): if ICE recovers to
+  `connected` in time the game carries on; only a genuinely lost connection
+  (`failed`, or still down after the grace) tears it down. `close()` cancels
+  a pending drop, and `ui.js`'s `lanDrop` is idempotent so duplicate close
+  events can't double-log. Covered by Node test section 12.
+- **Test harness fix:** `test.js` ran its summary + `process.exit()` inside an
+  IIFE that finished synchronously, killing the process before the async
+  section-10 checks ran — so only ~100 of 103 checks ever executed. The
+  summary now runs last; the suite is at 108 checks.
+
 ### Changed
 - **Rules aligned with JKKN** (National Department for Culture and Arts, Malaysia,
   [Pemetaan Budaya #1344](https://pemetaanbudaya.jkkn.gov.my/senibudaya/detail/1344)) —

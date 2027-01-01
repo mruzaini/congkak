@@ -23,6 +23,11 @@
 const CGNet = (() => {
   'use strict';
 
+  /* How long to wait for ICE recovery after a transient 'disconnected'
+   * state before tearing the game down (WebRTC spec: 'disconnected' is
+   * recoverable, 'failed' is terminal). */
+  const DROP_GRACE_MS = 4000;
+
   /* ---------- blob packing (gzip when available, base64url) ---------- */
 
   const b64url = {
@@ -285,15 +290,34 @@ const CGNet = (() => {
   /* ---------- peer connection ---------- */
 
   /* handlers: { onMessage(obj), onOpen(), onClose(reason), onError(err) } */
-  function createPeer(isHost, handlers) {
+  function createPeer(isHost, handlers, opts) {
     const pc = new RTCPeerConnection({ iceServers: [] }); // LAN only
     let channel = null;
     let closed = false;
 
+    // 'failed' is terminal, but 'disconnected' is transient per the WebRTC
+    // spec — ICE can recover after a Wi-Fi blip or adapter switch. Give it a
+    // grace period before tearing the game down, so brief hiccups don't kill
+    // a live game.
+    let dropTimer = null;
+    const clearDropTimer = () => { if (dropTimer) { clearTimeout(dropTimer); dropTimer = null; } };
     pc.onconnectionstatechange = () => {
       if (closed) return;
-      if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
-        handlers.onClose && handlers.onClose(pc.connectionState);
+      const st = pc.connectionState;
+      if (st === 'failed') {
+        clearDropTimer();
+        handlers.onClose && handlers.onClose('failed');
+      } else if (st === 'disconnected') {
+        if (!dropTimer) {
+          dropTimer = setTimeout(() => {
+            dropTimer = null;
+            if (!closed && pc.connectionState !== 'connected') {
+              handlers.onClose && handlers.onClose('disconnected');
+            }
+          }, (opts && opts.dropGraceMs) || DROP_GRACE_MS);
+        }
+      } else if (st === 'connected') {
+        clearDropTimer();
       }
     };
 
@@ -323,6 +347,7 @@ const CGNet = (() => {
 
     function close() {
       closed = true;
+      clearDropTimer();
       try { channel && channel.close(); } catch (e) { /* ignore */ }
       try { pc.close(); } catch (e) { /* ignore */ }
     }
@@ -379,7 +404,7 @@ const CGNet = (() => {
     };
   }
 
-  return { createPeer, pack, unpack, extractRecord, buildSdp };
+  return { createPeer, pack, unpack, extractRecord, buildSdp, DROP_GRACE_MS };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = CGNet;
