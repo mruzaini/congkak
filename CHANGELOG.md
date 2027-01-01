@@ -9,6 +9,10 @@ commit. From this point forward, changes should be recorded here.
 ## [Unreleased]
 
 ### Added
+- **Fix: WebRTC messages were sent without the protocol version.** `lanSend`
+  never stamped `v`, so the receiver's `hello` gate saw `undefined` and every
+  connection died with "Version mismatch" — the real cause of failed pairings,
+  not caching. All outgoing messages now go through `CGSync.mk`.
 - **Simplified QR-first pairing UI:** host and join views are now two clear
   steps each; the invite/reply QR codes render automatically and **Join game**
   opens the camera immediately. Text codes moved behind one-tap

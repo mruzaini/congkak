@@ -320,8 +320,10 @@
 
   /* ---------- LAN messaging ---------- */
 
-  function lanSend(msg) {
+  function lanSend(raw) {
     if (!isLAN()) return;
+    // stamp the protocol version — the receiver gates 'hello' on msg.v
+    const msg = CGSync.mk(raw.t, raw);
     if (lan.codeMode) {
       if (msg.t === 'resync' || msg.t === 'resyncReq' || msg.t === 'hello') return;
       // in code mode the host resolves the opening locally, so the host's
