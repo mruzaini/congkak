@@ -51,7 +51,7 @@ Pick a mode from the **Mode** dropdown at the top:
 | Mode | Description |
 |------|-------------|
 | **vs Computer** | You vs the AI. The difficulty slider (1–5) is enabled. |
-| **2 Players (hot seat)** | Two humans on one device. The board and hints flip so the active player always faces "their" side. |
+| **2 Players (hot seat)** | Two humans on one device. The status bar and hints always show whose turn it is. |
 | **LAN 1v1** | Two devices on the same network. See [LAN 1v1](#lan-1v1) below. |
 
 The **AI** difficulty slider is disabled in 2‑player and LAN modes (there is no computer opponent there).

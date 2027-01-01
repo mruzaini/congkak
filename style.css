@@ -204,6 +204,15 @@ a.btn:hover { color: var(--accent); }
   gap: clamp(8px, 1.8vmin, 18px);
 }
 
+/* LAN guest view: a true 180° rotation — the guest's row ends up at the
+ * bottom with their Rumah on the far side. Rotation (not a mirror) keeps
+ * the sowing direction reading clockwise. The count badges are counter-
+ * rotated with the standalone `rotate` property so the digits stay upright
+ * and the pop animation (which uses `transform`) still composes. */
+#board.flip-view #storeP2 { order: -1; }
+#board.flip-view .grid { transform: rotate(180deg); }
+#board.flip-view .count-badge { rotate: 180deg; }
+
 .hole {
   width: var(--hole);
   height: var(--hole);
@@ -456,11 +465,14 @@ a.btn:hover { color: var(--accent); }
     padding: 10px 6px;
     margin: 8px 4px;
   }
-  /* Portrait stacking: P2's Rumah on top, grid in the middle,
-     your Rumah directly under your own row (bottom). */
+  /* Portrait stacking: opponent's Rumah on top, grid in the middle,
+     your Rumah directly under your own row (bottom). In the flipped
+     guest view the two stores swap so the guest's Rumah stays nearest. */
   #storeP2 { order: 1; }
   #board .grid { order: 2; }
   #storeP1 { order: 3; }
+  #board.flip-view #storeP1 { order: 1; }
+  #board.flip-view #storeP2 { order: 3; }
   .grid { gap: clamp(4px, 1.6vw, 9px); }
   .store {
     width: min(94%, calc(var(--hole) * 6));

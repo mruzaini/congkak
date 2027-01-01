@@ -40,6 +40,13 @@
   const myPlayer = () => (lan.role === 'guest' ? P2 : P1);
   const oppPlayer = () => (lan.role === 'guest' ? P1 : P2);
 
+  /* LAN guest view: rotate the board 180° (CSS .flip-view) so the guest's
+   * row sits at the bottom with their Rumah nearest. It is a rotation, not
+   * a mirror, so sowing still reads clockwise on both screens. */
+  function updateBoardFlip() {
+    $('board').classList.toggle('flip-view', isLAN() && lan.role === 'guest');
+  }
+
   const isAI = () => els.mode.value === 'ai';
   const DIFF_NAMES = { 1: 'Easy', 2: 'Casual', 3: 'Medium', 4: 'Strong', 5: 'Master' };
   const diffEl = $('difficulty');
@@ -75,7 +82,8 @@
     grid.innerHTML = '';
     for (let row = 0; row < 2; row++) {
       for (let col = 0; col < 7; col++) {
-        const p = row === 0 ? P2 : P1;   // top row = P2, bottom row = P1
+        const p = row === 0 ? P2 : P1;   // top row = P2, bottom row = P1 (the
+                                       // guest's .flip-view rotates this in CSS)
         const b = document.createElement('button');
         b.className = 'hole';
         b.dataset.p = p;
@@ -140,6 +148,7 @@
   }
 
   function renderAll() {
+    updateBoardFlip();
     for (const p of [P1, P2]) for (let i = 0; i < 7; i++) renderHole(p, i);
     renderStore(P1); renderStore(P2);
     els.round.textContent = 'Round ' + state.round;
@@ -557,6 +566,7 @@
     lan.role = null;
     lan.connected = false;
     lan.codeMode = false;
+    updateBoardFlip();
     lan.queue.length = 0;
     lan.pending.length = 0;
     lan.myChoice = null;
@@ -766,9 +776,11 @@
     lan.outSeq = 0;
     lan.inSeq = 0;
     renderPendingCodes();
+    /* Both players see their own row at the bottom: the guest's board is
+     * rotated 180° (updateBoardFlip), so the row hint is the same for both. */
     $('lanCodeRole').textContent = role === 'host'
       ? 'You are the host — you play Player 1 (bottom row).'
-      : 'You are the guest — you play Player 2 (top row).';
+      : 'You are the guest — you play Player 2 (bottom row).';
     setLanStatus('warn', 'Code mode — swap short codes after every turn');
     updateLanPanel();
     newGame();
@@ -970,6 +982,7 @@
     if (lan.peer) { try { lan.peer.close(); } catch (e) { /* ignore */ } lan.peer = null; }
     lan.role = 'guest';
     lan.connected = false;
+    updateBoardFlip();
     lanShowError('');
     blobReset('lanAnswerOut', 'lanAnswerPreview', 'lanAnswerMeta', 'lanAnswerToggle', 'lanCopyAnswer');
     $('lanJoinAnswerText').classList.add('hidden');
@@ -1039,6 +1052,7 @@
     lan.role = null;
     lan.connected = false;
     lan.codeMode = true;
+    updateBoardFlip();
     setLanStatus('', 'Code mode — choose your role below');
     updateLanPanel();
   });

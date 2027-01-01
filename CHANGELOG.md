@@ -57,6 +57,15 @@ commit. From this point forward, changes should be recorded here.
   summary now runs last; the suite is at 108 checks.
 
 ### Changed
+- **LAN guest view rotates 180°:** joining a game used to leave the guest's
+  kampung on the top row, away from them. The guest's board now turns so
+  their row sits at the bottom with their Rumah nearest — the same view the
+  host gets. It is a true rotation, not a mirror, so sowing still reads
+  clockwise for both players (verified geometrically: grid transform, row
+  and Rumah order, badge uprightness — desktop and portrait-mobile — plus
+  live gameplay over a real two-browser connection). Count badges stay
+  upright via the standalone CSS `rotate` property; host, AI, and hot-seat
+  views are unchanged.
 - **Rules aligned with JKKN** (National Department for Culture and Arts, Malaysia,
   [Pemetaan Budaya #1344](https://pemetaanbudaya.jkkn.gov.my/senibudaya/detail/1344)) —
   the authoritative national-heritage record of Congkak:
