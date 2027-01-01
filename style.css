@@ -82,6 +82,15 @@ a.btn:hover { color: var(--accent); }
 #lanStatus .dot.warn { background: var(--accent); box-shadow: 0 0 8px #e8b23a88; }
 #lanStatus .dot.err { background: #e05548; box-shadow: 0 0 8px #e0554888; }
 #lanStatus #lanLeaveBtn { margin-left: auto; }
+#lanStatus .pagever {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--cream);
+  opacity: 0.55;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+#lanStatus #lanLeaveBtn { margin-left: 10px; }
 
 .lan-buttons { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0 4px; }
 .lan-step { font-size: 13.5px; line-height: 1.45; margin: 10px 0 5px; opacity: 0.9; }

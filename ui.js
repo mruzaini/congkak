@@ -372,7 +372,9 @@
 
   function lanOnHello(msg) {
     if (msg.v !== CGSync.GAME_VERSION) {
-      return lanFail('Version mismatch — reload both pages (page version ' + CGSync.GAME_VERSION + ' required).');
+      return lanFail('Version mismatch — opponent is page v' + msg.v +
+        ', this device is v' + CGSync.GAME_VERSION +
+        '. Close the tab on the older page (not just switch away — iOS keeps it alive) and reopen it, then pair again.');
     }
     if (msg.role !== 'host' && msg.role !== 'guest') {
       return lanFail('Received a malformed greeting from the opponent.');
@@ -1051,6 +1053,8 @@
   $('rulesOverlay').addEventListener('click', e => {
     if (e.target === $('rulesOverlay')) $('rulesOverlay').classList.add('hidden');
   });
+
+  $('lanPageVer').textContent = 'v' + CGSync.GAME_VERSION;
 
   buildBoard();
   updateDifficultyUI();

@@ -9,6 +9,12 @@ commit. From this point forward, changes should be recorded here.
 ## [Unreleased]
 
 ### Added
+- **Cache-busting for all scripts + visible page version:** every `<script>`
+  tag (and the stylesheet) now carries a `?v=` query so a deploy can never
+  leave a device running a mix of old and new files — the cause of a
+  spurious "Version mismatch" right after the compact-blob rollout. The LAN
+  status bar shows the page version (`v6`), and the mismatch error now names
+  both versions so a stale device is obvious at a glance.
 - **QR scan fallback for browsers without `BarcodeDetector` (e.g. iOS Safari):**
   bundles jsQR 1.4.0 (Apache-2.0; see `THIRD-PARTY-LICENSES.md`) as a decoder
   fallback. `qr.js` prefers the native API and otherwise rasterises video

@@ -82,7 +82,7 @@ Full details, including the geometry and edge cases, are in [docs/RULES.md](docs
 congkak/
 ├── index.html      Game page (board, controls, LAN panel, modals)
 ├── history.html    Cultural history of the game (standalone page)
-├── style.css       All styling (responsive; bump ?v= cache-buster on change)
+├── style.css       All styling (responsive; bump the ?v= cache-buster on change)
 ├── logic.js        Pure rules engine — no DOM, no randomness, no clocks
 ├── ai.js           Computer opponent (alpha-beta search over logic.js)
 ├── sync.js         LAN message layer — digests, sequence numbers, paste-codes
@@ -96,6 +96,8 @@ congkak/
 ```
 
 The split is deliberate: `logic.js` is a **deterministic** engine (same inputs → same outputs, no randomness or time), which is what makes LAN sync possible — both devices replay the same actions and must end up with identical boards. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+**Cache-buster:** every `<script>` and stylesheet tag carries a `?v=` query. When you ship a page change — especially anything in `sync.js`/`net.js` (wire format + `GAME_VERSION`) — bump every `?v=` in the same commit, so returning clients can never end up with a mix of old and new files. The LAN status bar shows the running page version, so a stale device is obvious at a glance.
 
 ---
 
