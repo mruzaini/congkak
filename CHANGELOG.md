@@ -9,6 +9,11 @@ commit. From this point forward, changes should be recorded here.
 ## [Unreleased]
 
 ### Added
+- **Simplified QR-first pairing UI:** host and join views are now two clear
+  steps each; the invite/reply QR codes render automatically and **Join game**
+  opens the camera immediately. Text codes moved behind one-tap
+  "Can't scan?" fallbacks, and jargon ("invite/answer code", "Show QR") is
+  gone from the primary path.
 - **Cache-busting for all scripts + visible page version:** every `<script>`
   tag (and the stylesheet) now carries a `?v=` query so a deploy can never
   leave a device running a mix of old and new files — the cause of a

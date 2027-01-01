@@ -108,11 +108,13 @@ Two devices on the same Wi‑Fi play each other. The **host** device is always *
 There are two ways to connect:
 
 ### 1. WebRTC (primary)
-Pair by **QR code** where the browser allows it, or by copy‑paste codes anywhere:
+Pairing is **QR‑first** — the QR codes render and the scanner opens without extra taps:
 
-1. Host taps **Host game**, then **Show QR** — or sends the **invite code** to the guest (any app — WhatsApp, notes, etc.).
-2. Guest taps **Join game** and **Scan QR** on the host's code (or pastes the invite), taps **Get answer code**, then **Show QR** / sends the **answer code** back.
-3. Host **Scan QR**s the answer (or pastes it) and taps **Connect**. The data channel opens and play begins.
+1. Host taps **Host game** — the invite QR appears on screen.
+2. Guest taps **Join game** — the camera opens straight away to scan the host's QR.
+3. The guest's reply QR appears automatically; the host scans it. The data channel opens and play begins.
+
+No camera (or a plain `http://` origin, which browsers won't give a camera to)? One tap on **Can't scan? …** swaps the QR for its text code, and the same pairing works by copy‑paste.
 
 This is pure peer‑to‑peer with **no STUN/TURN servers** — only host candidates are exchanged, so traffic never leaves the local network. Pairing codes are compact by design: only the fields needed to reconnect (ICE credentials, DTLS fingerprint, host candidates) are packed, which keeps the invite/answer blobs short enough to type or paste comfortably. Older full‑SDP codes are still accepted. The QR codes just replace the copy‑paste step; they contain the same blobs. Camera scanning uses the native `BarcodeDetector` API on Chromium browsers and falls back to a small bundled decoder (`jsqr.min.js`, Apache‑2.0) elsewhere — so it works on iOS Safari too. It still needs a **secure context** for camera access (the hosted HTTPS site or `localhost`); on a plain‑`http://` LAN URL the scan buttons stay hidden and the copy‑paste path works exactly the same.
 

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Congkak — Traditional Malay Board Game</title>
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <header>
@@ -42,65 +42,85 @@
         <button id="lanJoinBtn" class="btn ghost">Join game</button>
       </div>
 
-      <p class="lan-how">Two phones, one Wi-Fi. Pair by scanning a QR code &mdash; or copy-paste codes if scanning isn&rsquo;t available. No account, nothing leaves your network.</p>
+      <p class="lan-how">Two phones, one Wi&#8209;Fi. Scan the QR codes to pair &mdash; nothing leaves your network. No camera? Text codes work too.</p>
 
       <div id="lanHostBox" class="hidden">
         <p class="lan-step"><strong>You are hosting — you play Player 1.</strong></p>
-        <p class="lan-step">1. Let your opponent <strong>scan this QR</strong> &mdash; or tap <strong>Copy code</strong> and send the invite (WhatsApp, Notes, anything):</p>
-        <div class="blob-out">
-          <div class="blob-head">
-            <code class="blob-preview" id="lanInvitePreview" title="Tap to show the full code"></code>
-            <span class="blob-meta" id="lanInviteMeta"></span>
-          </div>
-          <div class="blob-actions">
-            <button id="lanCopyInvite" class="btn small" disabled>Copy code</button>
-            <button id="lanQRInviteBtn" class="btn small ghost hidden">Show QR</button>
-            <button id="lanInviteToggle" class="linkbtn">Show full code</button>
-          </div>
-          <textarea id="lanInviteOut" class="hidden" readonly spellcheck="false" rows="4"></textarea>
-          <div id="lanInviteQRBox" class="qr-box hidden">
-            <canvas id="lanInviteQR"></canvas>
-            <p class="qr-note">Point the other device&rsquo;s camera here.</p>
+
+        <p class="lan-step lan-head">1 &middot; Show this QR to the other phone</p>
+        <p id="lanInviteWait" class="qr-note hidden">Generating your code&hellip;</p>
+        <div id="lanInviteQRBox" class="qr-box hidden">
+          <canvas id="lanInviteQR"></canvas>
+          <p class="qr-note">The other phone scans this to join.</p>
+        </div>
+        <p class="lan-step"><button id="lanHostInviteAltBtn" class="linkbtn">Can&rsquo;t scan? Send a text code instead</button></p>
+        <div id="lanHostInviteText" class="hidden">
+          <div class="blob-out">
+            <div class="blob-head">
+              <code class="blob-preview" id="lanInvitePreview" title="Tap to show the full code"></code>
+              <span class="blob-meta" id="lanInviteMeta"></span>
+            </div>
+            <div class="blob-actions">
+              <button id="lanCopyInvite" class="btn small" disabled>Copy code</button>
+              <button id="lanInviteToggle" class="linkbtn">Show full code</button>
+            </div>
+            <textarea id="lanInviteOut" class="hidden" readonly spellcheck="false" rows="4"></textarea>
           </div>
         </div>
-        <p class="lan-step">2. When they reply, <strong>scan their QR</strong> or paste the <strong>answer code</strong> below, then press Connect:</p>
+
+        <p class="lan-step lan-head">2 &middot; Scan the other phone&rsquo;s reply QR</p>
         <div class="code-row">
-          <textarea id="lanAnswerIn" placeholder="Paste answer code…" spellcheck="false" rows="3"></textarea>
-          <button id="lanConnectBtn" class="btn small">Connect</button>
-          <button id="lanScanAnswerBtn" class="btn small ghost hidden">Scan QR</button>
+          <button id="lanScanAnswerBtn" class="btn hidden">Scan their QR</button>
+          <button id="lanHostPasteToggle" class="linkbtn">Or paste their text code</button>
+        </div>
+        <div id="lanHostPasteRow" class="hidden">
+          <div class="code-row">
+            <textarea id="lanAnswerIn" placeholder="Paste their code&hellip;" spellcheck="false" rows="3"></textarea>
+            <button id="lanConnectBtn" class="btn small">Connect</button>
+          </div>
         </div>
       </div>
 
       <div id="lanJoinBox" class="hidden">
         <p class="lan-step"><strong>You are joining — you play Player 2.</strong></p>
-        <p class="lan-step">1. <strong>Scan the host&rsquo;s QR code</strong> &mdash; or paste the invite code they sent you:</p>
+
+        <p class="lan-step lan-head">1 &middot; Scan the host&rsquo;s QR code</p>
         <div class="code-row">
-          <textarea id="lanInviteIn" placeholder="Paste invite code…" spellcheck="false" rows="3"></textarea>
-          <button id="lanScanInviteBtn" class="btn small ghost hidden">Scan QR</button>
-          <button id="lanMakeAnswer" class="btn small">Get answer code</button>
+          <button id="lanScanInviteBtn" class="btn hidden">Scan the host&rsquo;s QR</button>
         </div>
+        <p id="lanScanNote" class="qr-note hidden">Your camera opens next &mdash; point it at the host&rsquo;s screen.</p>
+        <p class="lan-step"><button id="lanJoinPasteToggle" class="linkbtn">Can&rsquo;t scan? Paste their text code</button></p>
+        <div id="lanJoinPasteRow" class="hidden">
+          <div class="code-row">
+            <textarea id="lanInviteIn" placeholder="Paste the host&rsquo;s code&hellip;" spellcheck="false" rows="3"></textarea>
+            <button id="lanMakeAnswer" class="btn small">Get my reply</button>
+          </div>
+        </div>
+
         <div id="lanAnswerOutBox" class="hidden">
-          <p class="lan-step">2. Let the host <strong>scan this QR</strong> &mdash; or tap <strong>Copy code</strong> and send the answer back:</p>
-          <div class="blob-out">
-            <div class="blob-head">
-              <code class="blob-preview" id="lanAnswerPreview" title="Tap to show the full code"></code>
-              <span class="blob-meta" id="lanAnswerMeta"></span>
-            </div>
-            <div class="blob-actions">
-              <button id="lanCopyAnswer" class="btn small" disabled>Copy code</button>
-              <button id="lanQRAnswerBtn" class="btn small ghost hidden">Show QR</button>
-              <button id="lanAnswerToggle" class="linkbtn">Show full code</button>
-            </div>
-            <textarea id="lanAnswerOut" class="hidden" readonly spellcheck="false" rows="4"></textarea>
-            <div id="lanAnswerQRBox" class="qr-box hidden">
-              <canvas id="lanAnswerQR"></canvas>
-              <p class="qr-note">The host can scan this to connect.</p>
+          <p class="lan-step lan-head">2 &middot; Show this QR to the host</p>
+          <div id="lanAnswerQRBox" class="qr-box hidden">
+            <canvas id="lanAnswerQR"></canvas>
+            <p class="qr-note">The host scans this to connect.</p>
+          </div>
+          <p class="lan-step"><button id="lanJoinAnswerAltBtn" class="linkbtn">Can&rsquo;t scan? Send a text code instead</button></p>
+          <div id="lanJoinAnswerText" class="hidden">
+            <div class="blob-out">
+              <div class="blob-head">
+                <code class="blob-preview" id="lanAnswerPreview" title="Tap to show the full code"></code>
+                <span class="blob-meta" id="lanAnswerMeta"></span>
+              </div>
+              <div class="blob-actions">
+                <button id="lanCopyAnswer" class="btn small" disabled>Copy code</button>
+                <button id="lanAnswerToggle" class="linkbtn">Show full code</button>
+              </div>
+              <textarea id="lanAnswerOut" class="hidden" readonly spellcheck="false" rows="4"></textarea>
             </div>
           </div>
         </div>
       </div>
 
-      <p class="lan-alt">Trouble connecting? <button id="lanCodeModeBtn" class="linkbtn">Play with paste-codes instead</button> — no direct connection needed; you just swap a short code after every turn.</p>
+      <p class="lan-alt">No camera at all? <button id="lanCodeModeBtn" class="linkbtn">Swap short text codes after every turn</button> — works without a direct connection.</p>
       <p id="lanError" class="lan-error hidden"></p>
     </div>
 
@@ -228,12 +248,12 @@
   </div>
 </div>
 
-<script src="logic.js?v=7"></script>
-<script src="ai.js?v=7"></script>
-<script src="sync.js?v=7"></script>
-<script src="net.js?v=7"></script>
-<script src="jsqr.min.js?v=7"></script>
-<script src="qr.js?v=7"></script>
-<script src="ui.js?v=7"></script>
+<script src="logic.js?v=8"></script>
+<script src="ai.js?v=8"></script>
+<script src="sync.js?v=8"></script>
+<script src="net.js?v=8"></script>
+<script src="jsqr.min.js?v=8"></script>
+<script src="qr.js?v=8"></script>
+<script src="ui.js?v=8"></script>
 </body>
 </html>
