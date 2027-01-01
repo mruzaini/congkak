@@ -8,6 +8,17 @@ commit. From this point forward, changes should be recorded here.
 
 ## [Unreleased]
 
+### Added
+- **Compact LAN pairing blobs (tag `C`):** the WebRTC invite/answer exchange
+  now ships a small binary record (ICE ufrag/pwd, DTLS fingerprint, setup role
+  and host candidates only) that the receiver rebuilds into a minimal SDP.
+  Pairing blobs drop from ~600+ characters to ~130–390 depending on gathered
+  candidates — far easier to type or paste. mDNS (`.local`) hostnames that
+  Chrome emits on private networks are forwarded verbatim. Legacy `G`/`P`
+  blobs are still accepted, and if record extraction ever fails the sender
+  automatically falls back to the full SDP. Verified with a real-browser
+  loopback test (`lan_test.html`) on Chrome and Firefox.
+
 ### Changed
 - **Rules aligned with JKKN** (National Department for Culture and Arts, Malaysia,
   [Pemetaan Budaya #1344](https://pemetaanbudaya.jkkn.gov.my/senibudaya/detail/1344)) —

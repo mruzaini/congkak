@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Congkak LAN loopback test</title>
+<style>
+  body { font-family: Consolas, monospace; background: #1a120b; color: #e8dcc0; padding: 24px; }
+  h1 { font-size: 17px; color: #e8b23a; margin: 0 0 8px; }
+  #verdict { font-size: 24px; font-weight: bold; margin: 10px 0 16px; }
+  #verdict.ok { color: #7ec97e; } #verdict.err { color: #e07070; }
+  #log { white-space: pre-wrap; font-size: 12px; line-height: 1.5; margin: 0; }
+</style>
+</head>
+<body>
+<h1>Congkak LAN compact-blob loopback test</h1>
+<p>Host and guest peers in one page: pairing blobs must be compact
+(<code>C</code> records), the DataChannel must open, and a message must
+round-trip. Dev tool — open via any static server, e.g.
+<code>python -m http.server 8094</code>.</p>
+<div id="verdict">running&hellip;</div>
+<pre id="log"></pre>
+<script src="sync.js"></script>
+<script src="net.js"></script>
+<script>
+(function () {
+  'use strict';
+  const logEl = document.getElementById('log');
+  const verdictEl = document.getElementById('verdict');
+  const lines = [];
+  function log(msg, cls) {
+    lines.push((cls === 'ok' ? 'PASS  ' : cls === 'err' ? 'FAIL  ' : '      ') + msg);
+    logEl.textContent = lines.join('\n');
+  }
+  function verdict(txt, cls) {
+    verdictEl.textContent = txt;
+    verdictEl.className = cls || '';
+    document.title = txt; // so automation can read the result from the title
+  }
+  let failures = 0;
+  const failedNames = [];
+  let sizes = { invite: 0, answer: 0 };
+  function step(name, cond) {
+    log(name, cond ? 'ok' : 'err');
+    if (!cond) { failures++; failedNames.push(name); }
+  }
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  async function runLoopback() {
+    /* host side */
+    let inviteBlob = null, hostOpen = false;
+    const hostMsgs = [];
+    const host = CGNet.createPeer(true, {
+      onBlob: (blob, kind) => {
+        if (kind !== 'invite') return;
+        inviteBlob = blob;
+        log('invite blob: ' + blob.length + ' chars (' + blob[0] + '-format)');
+        step('invite uses compact C format', blob[0] === 'C');
+        guest.accept(blob).catch(e => log('guest.accept failed: ' + e.message, 'err'));
+      },
+      onOpen: () => { hostOpen = true; },
+      onMessage: m => hostMsgs.push(m),
+      onFallback: msg => log('HOST compact fallback (legacy SDP shipped): ' + msg, 'err'),
+      onError: e => log('host error: ' + e.message, 'err'),
+    });
+
+    /* guest side */
+    let answerBlob = null, guestOpen = false;
+    const guest = CGNet.createPeer(false, {
+      onBlob: (blob, kind) => {
+        if (kind !== 'answer') return;
+        answerBlob = blob;
+        log('answer blob: ' + blob.length + ' chars (' + blob[0] + '-format)');
+        step('answer uses compact C format', blob[0] === 'C');
+        host.accept(blob).catch(e => log('host.accept failed: ' + e.message, 'err'));
+      },
+      onOpen: () => { guestOpen = true; },
+      onMessage: async m => { if (m.t === 'hello') await guest.send({ t: 'hello-ack', v: m.v }); },
+      onFallback: msg => log('GUEST compact fallback (legacy SDP shipped): ' + msg, 'err'),
+      onError: e => log('guest error: ' + e.message, 'err'),
+    });
+
+    /* wait for both data channels (ICE gathering has a 4 s safety net) */
+    const t0 = Date.now();
+    while ((!hostOpen || !guestOpen) && Date.now() - t0 < 25000) await sleep(200);
+    step('host data channel opened', hostOpen);
+    step('guest data channel opened', guestOpen);
+
+    /* message round-trip through the DataChannel */
+    if (hostOpen && guestOpen) {
+      await host.send({ t: 'hello', v: CGSync.GAME_VERSION });
+      const t1 = Date.now();
+      while (hostMsgs.length === 0 && Date.now() - t1 < 5000) await sleep(100);
+      step('message round-trip host→guest→host',
+        hostMsgs.length > 0 && hostMsgs[0].t === 'hello-ack');
+    }
+
+    const len = inviteBlob ? inviteBlob.length : 0;
+    const alen = answerBlob ? answerBlob.length : 0;
+    sizes = { invite: len, answer: alen };
+    log('');
+    log('invite blob: ' + len + ' chars  (legacy full-SDP format: ~550-650)');
+    // measured: ~230 chars in Chrome (mDNS tokens), ~385 in Firefox
+    // (raw IPs + mDNS); the legacy full-SDP blob is ~600+
+    step('invite blob under 400 chars', len > 0 && len < 400);
+    step('answer blob under 400 chars', alen > 0 && alen < 400);
+  }
+
+  runLoopback().then(() => {
+    if (failures === 0) { verdict('ALL TESTS PASSED', 'ok'); return; }
+    verdict('FAILED: ' + failedNames.join(' + ') +
+      ' (invite ' + sizes.invite + ' / answer ' + sizes.answer + ' chars)', 'err');
+  }).catch(e => {
+    verdict('HARNESS ERROR', 'err');
+    log(String(e && e.stack || e), 'err');
+  });
+})();
+</script>
+</body>
+</html>

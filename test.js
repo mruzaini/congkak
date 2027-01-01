@@ -386,5 +386,88 @@ function randLegalFor(s, p) {
     CGQR.byteCapacity(1) === 17 && CGQR.byteCapacity(10) === 271 && CGQR.byteCapacity(40) === 2953);
 }
 
-console.log('\n' + passed + ' passed, ' + failed + ' failed');
-process.exit(failed ? 1 : 0);
+// ---------- 10. Compact pairing records (net.js) ----------
+const CGNet = require('./net.js');
+(async () => {
+  // representative Chrome data-channel offer SDP (dual-stack host candidates)
+  const SDP = [
+    'v=0',
+    'o=Mozilla 8942754321 8942754321 IN IP4 127.0.0.1',
+    's=-',
+    't=0 0',
+    'a=group:BUNDLE 0',
+    'a=extmap-allow-mix',
+    'm=application 9 UDP/DTLS/SCTP webrtc-datachannel',
+    'c=IN IP4 0.0.0.0',
+    'a=ice-ufrag:aB3d',
+    'a=ice-pwd:Zk8Lm2Qp9Xv4Rt7W',
+    'a=fingerprint:sha-256 3A:5F:9C:1E:7B:2D:48:AA:0C:6E:13:9F:57:DB:24:81:E6:70:AD:45:CF:82:1B:93:0A:F4:67:28:5D:13:BC:90',
+    'a=setup:actpass',
+    'a=mid:0',
+    'a=sctp-port:5000',
+    'a=max-message-size:262144',
+    'a=candidate:651719823 1 udp 2130706431 192.168.1.23 52345 typ host generation 0 ufrag aB3d network-cost 10',
+    'a=candidate:1719823 1 udp 1694498655 fe80::abcd:1234:5678:90ab 52346 typ host generation 0 ufrag aB3d network-cost 10',
+    'a=end-of-candidates',
+  ].join('\r\n');
+
+  const rec = CGNet.extractRecord(SDP, 0);
+  check('10: record extracted (v1, offer)', rec instanceof Uint8Array && rec[0] === 1 && rec[1] === 0);
+  check('10: record is small (< 110 bytes)', rec.length < 110);
+
+  const sdp2 = CGNet.buildSdp(rec);
+  check('10: rebuilt SDP keeps ufrag', sdp2.includes('a=ice-ufrag:aB3d'));
+  check('10: rebuilt SDP keeps pwd', sdp2.includes('a=ice-pwd:Zk8Lm2Qp9Xv4Rt7W'));
+  check('10: rebuilt SDP keeps fingerprint', sdp2.includes('a=fingerprint:sha-256 3A:5F:9C:1E'));
+  check('10: rebuilt SDP keeps setup role', sdp2.includes('a=setup:actpass'));
+  check('10: rebuilt SDP keeps datachannel m-line',
+    sdp2.includes('m=application 9 UDP/DTLS/SCTP webrtc-datachannel'));
+  check('10: rebuilt SDP keeps v4 candidate', sdp2.includes('192.168.1.23 52345'));
+  check('10: rebuilt SDP keeps v6 candidate (expanded form)',
+    sdp2.includes('fe80:0:0:0:abcd:1234:5678:90ab 52346'));
+  check('10: rebuilt SDP ends candidates', sdp2.includes('a=end-of-candidates'));
+
+  // extract -> build -> extract must reproduce an identical record
+  const rec2 = CGNet.extractRecord(sdp2, 0);
+  check('10: extract/build round-trip is stable', Buffer.compare(Buffer.from(rec), Buffer.from(rec2)) === 0);
+
+  // Chrome on Windows emits mDNS host candidates with a hostname token
+  const sdpMDNS = SDP.replace(
+    'a=candidate:1719823 1 udp 1694498655 fe80::abcd:1234:5678:90ab 52346 typ host generation 0 ufrag aB3d network-cost 10',
+    'a=candidate:1719823 1 udp 1694498655 db2cc59a48919621a57d43445d01.local 5767 typ host generation 0 network-cost 999');
+  const recMDNS = CGNet.extractRecord(sdpMDNS, 0);
+  const sdpMDNS2 = CGNet.buildSdp(recMDNS);
+  check('10: mDNS token candidate preserved verbatim',
+    sdpMDNS2.includes('db2cc59a48919621a57d43445d01.local 5767'));
+
+  // Firefox-style uppercase transport must still be accepted
+  const sdpFF = SDP.replace(' 1 udp 2130706431', ' 1 UDP 2130706431');
+  check('10: uppercase transport (Firefox style) accepted',
+    CGNet.extractRecord(sdpFF, 0).length === rec.length);
+
+  // a non-conforming SDP must throw, so callers can fall back to the full SDP
+  let threw = false;
+  try { CGNet.extractRecord('v=0\r\ns=-\r\n', 0); } catch (e) { threw = true; }
+  check('10: extractRecord rejects non-conforming SDP', threw);
+
+  // 'C' blob: unpack must rebuild the SDP
+  const cBlob = 'C' + Buffer.from(rec).toString('base64')
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const cp = await CGNet.unpack(cBlob);
+  check('10: unpack C yields offer + rebuilt sdp',
+    cp.type === 'offer' && cp.sdp.includes('a=ice-ufrag:aB3d'));
+
+  // legacy 'G' blobs must still unpack (read-compatibility)
+  if (typeof CompressionStream === 'function') {
+    const gBlob = await CGNet.pack({ type: 'offer', sdp: SDP }); // same SDP, whole format
+    const gp = await CGNet.unpack(gBlob);
+    check('10: legacy G blob still unpacks', gp.type === 'offer' && gp.sdp === SDP);
+    check('10: C blob is far shorter than G blob', cBlob.length * 3 < gBlob.length);
+    console.log('     (C blob ' + cBlob.length + ' chars vs G blob ' + gBlob.length + ' chars)');
+  } else {
+    check('10: CompressionStream unavailable — legacy blob test skipped', true);
+  }
+
+  console.log('\n' + passed + ' passed, ' + failed + ' failed');
+  process.exit(failed ? 1 : 0);
+})();

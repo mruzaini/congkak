@@ -86,7 +86,7 @@ congkak/
 ├── logic.js        Pure rules engine — no DOM, no randomness, no clocks
 ├── ai.js           Computer opponent (alpha-beta search over logic.js)
 ├── sync.js         LAN message layer — digests, sequence numbers, paste-codes
-├── net.js          WebRTC transport (peer connection + blob packing)
+├── net.js          WebRTC transport (peer connection + compact pairing records)
 ├── qr.js           Minimal QR encoder (byte mode) for scan-to-pair
 ├── ui.js           All UI wiring, rendering, animation and LAN orchestration
 ├── test.js         Node smoke tests for the rules engine + sync layer
@@ -110,7 +110,7 @@ Pair by **QR code** where the browser allows it, or by copy‑paste codes anywhe
 2. Guest taps **Join game** and **Scan QR** on the host's code (or pastes the invite), taps **Get answer code**, then **Show QR** / sends the **answer code** back.
 3. Host **Scan QR**s the answer (or pastes it) and taps **Connect**. The data channel opens and play begins.
 
-This is pure peer‑to‑peer with **no STUN/TURN servers** — only host candidates are exchanged, so traffic never leaves the local network. The QR codes just replace the copy‑paste step; they contain the same blobs. Camera scanning uses the native `BarcodeDetector` API, so it needs a **secure context** (the hosted HTTPS site or `localhost`) and a browser with support (Android Chrome/Edge, desktop Chrome/Edge; not yet iOS Safari) — everywhere else the copy‑paste path works exactly the same.
+This is pure peer‑to‑peer with **no STUN/TURN servers** — only host candidates are exchanged, so traffic never leaves the local network. Pairing codes are compact by design: only the fields needed to reconnect (ICE credentials, DTLS fingerprint, host candidates) are packed, which keeps the invite/answer blobs short enough to type or paste comfortably. Older full‑SDP codes are still accepted. The QR codes just replace the copy‑paste step; they contain the same blobs. Camera scanning uses the native `BarcodeDetector` API, so it needs a **secure context** (the hosted HTTPS site or `localhost`) and a browser with support (Android Chrome/Edge, desktop Chrome/Edge; not yet iOS Safari) — everywhere else the copy‑paste path works exactly the same.
 
 ### 2. Paste‑codes (fallback)
 If the router blocks peer‑to‑peer, choose **Play with paste‑codes instead**. Each turn is encoded as a short code (e.g. `M4kf2` for a move, `K3` for an opening pick, `O35` for a resolved opening, `R` for a new game). Copy a code, send it by any means, and the opponent pastes it in. The UI keeps a pending list and hints so you always know what to send next.
@@ -143,7 +143,7 @@ The rules engine and sync layer are pure and exportable, so they can be tested u
 node test.js
 ```
 
-This runs the full suite (rules, opening, chains, captures, rounds, burnt holes, AI sanity, LAN sync: digests, sequence validation, code round‑trips, and QR encoder structure). Expected output ends with `82 passed, 0 failed`.
+This runs the full suite (rules, opening, chains, captures, rounds, burnt holes, AI sanity, LAN sync: digests, sequence validation, code round‑trips, compact pairing records, and QR encoder structure). Expected output ends with `99 passed, 0 failed`.
 
 > If you don't have Node on your PATH, any JavaScript runtime that supports CommonJS `require` will do.
 

@@ -36,7 +36,7 @@ How the code is organised and why the LAN multiplayer works without a server.
 | `logic.js` | The rules engine. Pure functions over a plain state object. Exports `CG`. No DOM, no `Math.random`, no `Date`. |
 | `ai.js` | Computer opponent. Alpha–beta search over `CG.applyMove`. Exports `CGAI`. |
 | `sync.js` | Pure message layer: state digests, sequence numbers, paste‑code encode/decode. Exports `CGSync`. No transport, no DOM. |
-| `net.js` | WebRTC transport: peer connection, non‑trickle ICE, gzip/base64url blob packing. Exports `CGNet`. |
+| `net.js` | WebRTC transport: peer connection, non‑trickle ICE, compact pairing records (`C` blob) with legacy SDP fallback (tags `G`/`P`). Exports `CGNet`. |
 | `qr.js` | Minimal QR encoder (byte mode, EC level L, v1–40) used to render pairing blobs as scannable codes, plus the `BarcodeDetector` scan helpers. Exports `CGQR`. |
 | `ui.js` | Everything DOM: board rendering, clicks, animation, mode switching, and orchestrating LAN send/receive. |
 | `index.html` | Page structure: board, controls, LAN setup panel, modals. Loads the scripts in order. |
@@ -95,7 +95,8 @@ Both transports carry the same messages; only the carrier differs.
 **WebRTC (`net.js`)** — the primary path.
 - `RTCPeerConnection` is created with `iceServers: []` (pure LAN — no STUN/TURN, so traffic never leaves the local network).
 - **Non‑trickle ICE:** each side waits for ICE gathering to complete (with a 4 s safety timeout), then emits exactly **one** blob per direction.
-- Blobs are the SDP packed as JSON, gzipped when `CompressionStream` is available (tag `G`), else plain base64url (tag `P`).
+- **Compact pairing records (tag `C`):** only the fields actually needed to reconnect are packed — ICE ufrag/pwd, DTLS fingerprint, setup role and host candidates — as a small binary record, base64url‑encoded. The receiver rebuilds a minimal SDP (`buildSdp`) and sets it as the remote description. Candidates keep their original form, so mDNS hostnames (`.local`) that Chrome emits on private networks are forwarded verbatim. A record is ~130–390 characters depending on how many candidates were gathered; the legacy full‑SDP blob is ~600+. Every line of a rebuilt SDP is CRLF‑terminated (RFC 4566) — an unterminated final line makes browsers reject the whole SDP.
+- **Legacy formats stay supported (tags `G`/`P`):** the SDP packed as JSON, gzipped when `CompressionStream` is available (`G`), else plain base64url (`P`). Old `G`/`P` blobs still load, and if record extraction ever throws, the sender automatically falls back to shipping the full SDP (`onFallback` fires as a diagnostic).
 - Once connected, an ordered data channel named `cg` carries JSON messages. Incoming messages are routed to `handlers.onMessage`.
 - **QR pairing (`qr.js`):** the one‑time invite/answer blobs can be shown as QR codes instead of copy‑pasted. `qr.js` is a self‑contained byte‑mode encoder (EC level L, versions 1–40, all 8 masks with ISO penalty scoring; matrices verified byte‑for‑byte against python‑qrcode). Scanning uses the native `BarcodeDetector` API — available only in secure contexts on supporting browsers — so the scan buttons are hidden elsewhere and the copy‑paste path is used. QR *display* needs no special permissions and works on any origin.
 
