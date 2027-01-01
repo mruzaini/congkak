@@ -664,7 +664,13 @@
         return;
       }
       try {
-        const detector = new BarcodeDetector({ formats: ['qr_code'] });
+        // native detector on Chromium; the bundled jsQR decoder elsewhere
+        const detector = typeof BarcodeDetector !== 'undefined'
+          ? new BarcodeDetector({ formats: ['qr_code'] })
+          : null;
+        if (!detector && typeof jsQR === 'undefined') {
+          throw new Error('no QR decoder available');
+        }
         const stopLoop = CGQR.scanLoop(video, detector, text => {
           qrScanStop();
           onResult(text);

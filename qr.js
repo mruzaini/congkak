@@ -434,10 +434,14 @@ const CGQR = (() => {
     return qr;
   }
 
-  /* ---------- public: camera scanning (native BarcodeDetector) ---------- */
+  /* ---------- public: camera scanning ---------- */
+  /* Uses the native BarcodeDetector API where available (Chromium);
+     falls back to the bundled jsQR decoder elsewhere (e.g. iOS Safari,
+     which ships neither). Scanning needs a camera, i.e. getUserMedia,
+     which browsers only expose in secure contexts. */
   function canScan() {
-    return typeof BarcodeDetector !== 'undefined' &&
-           !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+    return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) &&
+           (typeof BarcodeDetector !== 'undefined' || typeof jsQR !== 'undefined');
   }
 
   async function openCamera(video) {
@@ -452,11 +456,28 @@ const CGQR = (() => {
   function scanLoop(video, detector, onFound) {
     let raf = 0;
     let stopped = false;
+    // jsQR fallback: draw each video frame to a canvas and decode it
+    let canvas = null, ctx = null;
+    if (!detector && typeof jsQR !== 'undefined') {
+      canvas = document.createElement('canvas');
+      ctx = canvas.getContext('2d', { willReadFrequently: true });
+    }
     const tick = async () => {
       if (stopped) return;
       try {
-        const codes = await detector.detect(video);
-        if (codes.length && codes[0].rawValue) { onFound(codes[0].rawValue); return; }
+        if (detector) {
+          const codes = await detector.detect(video);
+          if (codes.length && codes[0].rawValue) { onFound(codes[0].rawValue); return; }
+        } else if (ctx) {
+          const w = video.videoWidth, h = video.videoHeight;
+          if (w && h) {
+            if (canvas.width !== w) canvas.width = w;
+            if (canvas.height !== h) canvas.height = h;
+            ctx.drawImage(video, 0, 0, w, h);
+            const code = jsQR(ctx.getImageData(0, 0, w, h).data, w, h);
+            if (code && code.data) { onFound(code.data); return; }
+          }
+        }
       } catch (e) { /* transient decode errors — keep scanning */ }
       raf = requestAnimationFrame(tick);
     };

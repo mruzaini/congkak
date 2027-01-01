@@ -9,6 +9,13 @@ commit. From this point forward, changes should be recorded here.
 ## [Unreleased]
 
 ### Added
+- **QR scan fallback for browsers without `BarcodeDetector` (e.g. iOS Safari):**
+  bundles jsQR 1.4.0 (Apache-2.0; see `THIRD-PARTY-LICENSES.md`) as a decoder
+  fallback. `qr.js` prefers the native API and otherwise rasterises video
+  frames to a canvas for jsQR; encoder↔decoder interop is covered by Node
+  test section 11 and the `qr_test.html` browser harness. Camera scanning
+  still requires a secure context, so plain-`http://` LAN URLs keep the
+  copy-paste path.
 - **Compact LAN pairing blobs (tag `C`):** the WebRTC invite/answer exchange
   now ships a small binary record (ICE ufrag/pwd, DTLS fingerprint, setup role
   and host candidates only) that the receiver rebuilds into a minimal SDP.

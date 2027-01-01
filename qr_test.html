@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Congkak QR decode test</title>
+<style>
+  body { font-family: Consolas, monospace; background: #1a120b; color: #e8dcc0; padding: 24px; }
+  h1 { font-size: 17px; color: #e8b23a; margin: 0 0 8px; }
+  #verdict { font-size: 22px; font-weight: bold; margin: 10px 0 16px; }
+  #verdict.ok { color: #7ec97e; } #verdict.err { color: #e07070; }
+  #log { white-space: pre-wrap; font-size: 12px; line-height: 1.5; margin: 0; }
+  canvas, video { display: none; }
+</style>
+</head>
+<body>
+<h1>Congkak QR decode interop test</h1>
+<p>Encodes a pairing blob with qr.js, then decodes it with the native
+BarcodeDetector (when present) and with the bundled jsQR fallback —
+the path iOS Safari uses.</p>
+<div id="verdict">running&hellip;</div>
+<pre id="log"></pre>
+<canvas id="cv"></canvas>
+<video id="vid" playsinline muted></video>
+<script src="jsqr.min.js"></script>
+<script src="qr.js"></script>
+<script>
+(function () {
+  'use strict';
+  const logEl = document.getElementById('log');
+  const verdictEl = document.getElementById('verdict');
+  const lines = [];
+  function log(msg, cls) {
+    lines.push((cls === 'ok' ? 'PASS  ' : cls === 'err' ? 'FAIL  ' : '      ') + msg);
+    logEl.textContent = lines.join('\n');
+  }
+  function verdict(txt, cls) {
+    verdictEl.textContent = txt;
+    verdictEl.className = cls || '';
+    document.title = txt; // automation reads the result from the title
+  }
+  let failures = 0;
+  const failedNames = [];
+  function step(name, cond) {
+    log(name, cond ? 'ok' : 'err');
+    if (!cond) { failures++; failedNames.push(name); }
+  }
+
+  async function run() {
+    step('jsQR global exposed', typeof jsQR === 'function');
+    step('canScan() true on this origin', CGQR.canScan() === true);
+
+    const blob = 'C' + 'AbCdEf0123456789'.repeat(14); // ~225 chars, like a real invite
+    const cv = document.getElementById('cv');
+    CGQR.render(cv, blob, { quiet: 4, maxPx: 440 });
+
+    // jsQR path — what iOS Safari will run
+    const img = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height);
+    const a = jsQR(img.data, cv.width, cv.height);
+    step('jsQR decodes rendered QR', !!(a && a.data === blob));
+
+    // native path — Chromium desktop/Android
+    if (typeof BarcodeDetector !== 'undefined') {
+      const det = new BarcodeDetector({ formats: ['qr_code'] });
+      const codes = await det.detect(cv);
+      step('BarcodeDetector decodes rendered QR', !!(codes.length && codes[0].rawValue === blob));
+    } else {
+      step('BarcodeDetector absent — jsQR fallback covers this browser', true);
+    }
+  }
+
+  run().then(() => {
+    verdict(failures === 0 ? 'ALL TESTS PASSED'
+      : 'FAILED: ' + failedNames.join(' + '),
+      failures === 0 ? 'ok' : 'err');
+  }).catch(e => {
+    verdict('HARNESS ERROR', 'err');
+    log(String(e && e.stack || e), 'err');
+  });
+})();
+</script>
+</body>
+</html>

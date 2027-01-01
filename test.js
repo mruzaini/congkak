@@ -468,6 +468,45 @@ const CGNet = require('./net.js');
     check('10: CompressionStream unavailable — legacy blob test skipped', true);
   }
 
+})();
+
+// ---------- 11. QR encoder <-> bundled jsQR decoder interop ----------
+const CGQR11 = require('./qr.js');
+const jsQRmod = require('./jsqr.min.js');
+const jsQR = typeof jsQRmod === 'function' ? jsQRmod
+  : (jsQRmod && (jsQRmod.jsQR || jsQRmod.default)) || jsQRmod;
+(async () => {
+  // rasterize our encoder's matrix to raw RGBA and hand it to jsQR,
+  // exactly like the browser fallback does with a canvas
+  function decodeQr(payload, scale) {
+    const qr = CGQR11.encode(payload);
+    const quiet = 4;
+    const total = (qr.size + quiet * 2) * scale;
+    const data = new Uint8ClampedArray(total * total * 4);
+    for (let y = 0; y < total; y++) {
+      for (let x = 0; x < total; x++) {
+        const mr = Math.floor(y / scale) - quiet, mc = Math.floor(x / scale) - quiet;
+        const on = mr >= 0 && mc >= 0 && mr < qr.size && mc < qr.size && qr.modules[mr][mc];
+        const i = (y * total + x) * 4;
+        data[i] = data[i + 1] = data[i + 2] = on ? 0 : 255;
+        data[i + 3] = 255;
+      }
+    }
+    return jsQR(data, total, total);
+  }
+  check('11: jsQR loadable', typeof jsQR === 'function');
+  if (typeof jsQR === 'function') {
+    // a realistic compact pairing blob (~225 chars) must survive the round-trip
+    const blob = 'C' + 'AbCdEf0123456789'.repeat(14);
+    const d1 = decodeQr(blob, 4);
+    check('11: jsQR decodes a compact pairing blob', d1 && d1.data === blob);
+    const d2 = decodeQr('hello', 4);
+    check('11: jsQR decodes short payload', d2 && d2.data === 'hello');
+    const long = 'x'.repeat(1100);
+    const d3 = decodeQr(long, 3);
+    check('11: jsQR decodes long payload', d3 && d3.data === long);
+  }
+
   console.log('\n' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed ? 1 : 0);
 })();

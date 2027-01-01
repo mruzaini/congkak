@@ -88,8 +88,10 @@ congkak/
 ├── sync.js         LAN message layer — digests, sequence numbers, paste-codes
 ├── net.js          WebRTC transport (peer connection + compact pairing records)
 ├── qr.js           Minimal QR encoder (byte mode) for scan-to-pair
+├── jsqr.min.js     Bundled QR decoder fallback (jsQR 1.4.0, Apache-2.0)
 ├── ui.js           All UI wiring, rendering, animation and LAN orchestration
 ├── test.js         Node smoke tests for the rules engine + sync layer
+├── THIRD-PARTY-LICENSES.md
 └── README.md       This file
 ```
 
@@ -110,7 +112,7 @@ Pair by **QR code** where the browser allows it, or by copy‑paste codes anywhe
 2. Guest taps **Join game** and **Scan QR** on the host's code (or pastes the invite), taps **Get answer code**, then **Show QR** / sends the **answer code** back.
 3. Host **Scan QR**s the answer (or pastes it) and taps **Connect**. The data channel opens and play begins.
 
-This is pure peer‑to‑peer with **no STUN/TURN servers** — only host candidates are exchanged, so traffic never leaves the local network. Pairing codes are compact by design: only the fields needed to reconnect (ICE credentials, DTLS fingerprint, host candidates) are packed, which keeps the invite/answer blobs short enough to type or paste comfortably. Older full‑SDP codes are still accepted. The QR codes just replace the copy‑paste step; they contain the same blobs. Camera scanning uses the native `BarcodeDetector` API, so it needs a **secure context** (the hosted HTTPS site or `localhost`) and a browser with support (Android Chrome/Edge, desktop Chrome/Edge; not yet iOS Safari) — everywhere else the copy‑paste path works exactly the same.
+This is pure peer‑to‑peer with **no STUN/TURN servers** — only host candidates are exchanged, so traffic never leaves the local network. Pairing codes are compact by design: only the fields needed to reconnect (ICE credentials, DTLS fingerprint, host candidates) are packed, which keeps the invite/answer blobs short enough to type or paste comfortably. Older full‑SDP codes are still accepted. The QR codes just replace the copy‑paste step; they contain the same blobs. Camera scanning uses the native `BarcodeDetector` API on Chromium browsers and falls back to a small bundled decoder (`jsqr.min.js`, Apache‑2.0) elsewhere — so it works on iOS Safari too. It still needs a **secure context** for camera access (the hosted HTTPS site or `localhost`); on a plain‑`http://` LAN URL the scan buttons stay hidden and the copy‑paste path works exactly the same.
 
 ### 2. Paste‑codes (fallback)
 If the router blocks peer‑to‑peer, choose **Play with paste‑codes instead**. Each turn is encoded as a short code (e.g. `M4kf2` for a move, `K3` for an opening pick, `O35` for a resolved opening, `R` for a new game). Copy a code, send it by any means, and the opponent pastes it in. The UI keeps a pending list and hints so you always know what to send next.
@@ -143,7 +145,7 @@ The rules engine and sync layer are pure and exportable, so they can be tested u
 node test.js
 ```
 
-This runs the full suite (rules, opening, chains, captures, rounds, burnt holes, AI sanity, LAN sync: digests, sequence validation, code round‑trips, compact pairing records, and QR encoder structure). Expected output ends with `99 passed, 0 failed`.
+This runs the full suite (rules, opening, chains, captures, rounds, burnt holes, AI sanity, LAN sync: digests, sequence validation, code round‑trips, compact pairing records, and QR encoder structure). Expected output ends with `100 passed, 0 failed`.
 
 > If you don't have Node on your PATH, any JavaScript runtime that supports CommonJS `require` will do.
 
@@ -159,6 +161,6 @@ This runs the full suite (rules, opening, chains, captures, rounds, burnt holes,
 
 ## Notes & limits
 
-- QR **display** works on any origin, but camera **scanning** requires a secure context and the native `BarcodeDetector` API — so on a plain `http://` LAN URL (or iOS Safari) the scan buttons stay hidden and the copy‑paste path is used instead. The UI degrades gracefully in every case.
+- QR **display** works on any origin, but camera **scanning** requires a secure context — so on a plain `http://` LAN URL the scan buttons stay hidden and the copy‑paste path is used instead. Where the native `BarcodeDetector` API is missing (e.g. iOS Safari), the bundled jsQR decoder takes over on secure origins. The UI degrades gracefully in every case.
 - LAN pairing is QR‑or‑copy‑paste by design; no discovery servers are involved. True zero‑touch auto‑discovery would require a server or a secure context, which this project intentionally avoids.
 - This is a from‑scratch implementation for personal/family use. Add a `LICENSE` file if you intend to distribute it.
