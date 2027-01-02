@@ -483,7 +483,10 @@
 
   function lanApplyResync(msg) {
     const s = msg && msg.s;
-    if (!s || !s.houses || !s.stores) return;
+    // resync is the only message that adopts peer state wholesale, so it
+    // gets a full shape check before being trusted — a malformed state
+    // (e.g. houses as a string) would corrupt or crash the board
+    if (!CGSync.stateShapeOk(s)) return lanReject('malformed re-sync state');
     epoch++;               // cancel any animation in flight
     busy = false;
     lan.queue.length = 0;

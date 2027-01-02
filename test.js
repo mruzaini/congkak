@@ -363,6 +363,58 @@ function randLegalFor(s, p) {
     S.digestMatch('abc123def', 'abc123def') && S.digestMatch('abc123def', 'abc1') &&
     !S.digestMatch('abc123def', 'xyz1'));
 
+  // resync state-shape gate: the wire is only trusted for engine-shaped states
+  {
+    const valid = CG.newGame();
+    check('8: shape accepts a fresh game state', S.stateShapeOk(valid));
+
+    // ...and every engine-reachable state through a whole played game
+    let played = CG.newGame(), shapeOk = true;
+    for (let k = 0; k < 60 && !played.over; k++) {
+      if (played.opening) {
+        const h1 = CG.legalMoves({ ...played, turn: P1 })[0];
+        const h2 = CG.legalMoves({ ...played, turn: P2 })[0];
+        played = CG.applyOpening(played, h1, h2).state;
+      } else {
+        played = CG.applyMove(played, CG.legalMoves(played)[0]).state;
+      }
+      if (!S.stateShapeOk(played)) { shapeOk = false; break; }
+    }
+    check('8: shape accepts states through a whole game', shapeOk);
+
+    const badCases = [
+      ['null', () => null],
+      ['non-object', () => 42],
+      ['array', () => []],
+      ['houses as string', s => ({ ...s, houses: 'junk' })],
+      ['houses missing a row', s => ({ ...s, houses: { p1: s.houses.p1 } })],
+      ['houses row wrong length', s => ({ ...s, houses: { ...s.houses, p2: s.houses.p2.slice(1) } })],
+      ['houses row not an array', s => ({ ...s, houses: { ...s.houses, p1: '7777777' } })],
+      ['non-integer seeds', s => ({ ...s, houses: { ...s.houses, p1: [1.5, ...s.houses.p1.slice(1)] } })],
+      ['string seeds', s => ({ ...s, houses: { ...s.houses, p1: ['7', ...s.houses.p1.slice(1)] } })],
+      ['negative seeds', s => ({ ...s, houses: { ...s.houses, p1: [-1, ...s.houses.p1.slice(1)] } })],
+      ['stores missing', s => ({ ...s, stores: undefined })],
+      ['stores non-numeric', s => ({ ...s, stores: { ...s.stores, p1: '3' } })],
+      ['burnt not booleans', s => ({ ...s, burnt: { ...s.burnt, p2: ['0', '1', '2', '3', '4', '5', '6'] } })],
+      ['burnt missing a row', s => ({ ...s, burnt: { p1: s.burnt.p1 } })],
+      ['turn invalid', s => ({ ...s, turn: 'p3' })],
+      ['turn missing', s => ({ ...s, turn: undefined })],
+      ['round non-integer', s => ({ ...s, round: 1.5 })],
+      ['round missing', s => ({ ...s, round: undefined })],
+      ['opening not boolean', s => ({ ...s, opening: 'yes' })],
+      ['over not boolean', s => ({ ...s, over: 0 })],
+      ['winner invalid', s => ({ ...s, winner: 'p3' })],
+      ['winner non-string', s => ({ ...s, winner: 1 })],
+    ];
+    check('8: shape rejects ' + badCases.length + ' malformed states',
+      badCases.every(([, fn]) => !S.stateShapeOk(fn(valid))));
+    check('8: shape tolerates unknown extra fields',
+      S.stateShapeOk({ ...valid, mystery: { deep: [1, 2] }, flag: true }));
+    // the exact class that used to slip through the old existence-only check
+    check('8: shape rejects the old shallow-check bypass',
+      !S.stateShapeOk({ houses: 'junk', stores: { p1: 0, p2: 0 } }));
+  }
+
   // bestMove must refuse opening states (simultaneous picks use bestOpening)
   {
     global.CG = CG;

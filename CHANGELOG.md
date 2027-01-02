@@ -84,6 +84,22 @@ commit. From this point forward, changes should be recorded here.
   - In-game **Rules** modal, `docs/RULES.md`, and README rewritten with JKKN
     terminology (kampung / rumah / ibu, mati, tembak, terbakar) and JKKN as the cited
     source.
+- **Resync hardening — peer state is shape-validated before adoption.** The LAN
+  `resync` message is the only one that adopts the opponent's state wholesale,
+  and it bypasses the sequence gate by design (it exists to realign counters);
+  it used to be accepted after a shallow existence check (`houses`/`stores`
+  present), so a buggy or hostile paired peer could corrupt the board or crash
+  the renderer. `sync.js` now exposes `CGSync.stateShapeOk` — a pure validator
+  mirroring the field list `stateKey` enumerates (7-seed integer rows, boolean
+  burnt flags, valid turn/round/opening/over/winner; unknown extra fields
+  tolerated for forward compatibility) — and `ui.js` rejects malformed
+  re-syncs with a visible "Rejected opponent message" log line instead of
+  silently trusting them. Wire format unchanged, so no `GAME_VERSION` bump
+  (receive-side validation only). Covered by 5 new Node checks (fresh state,
+  every state of a whole 60-ply game, 22 malformed cases, forward compat,
+  the old shallow-check bypass class — suite now 113) plus a two-browser E2E
+  that injects resync messages into a live paired datachannel: valid states
+  are adopted, malformed ones are rejected, and the game carries on.
 - **`history.html` rewritten from the JKKN record** — ancient roots (Jordan limestone,
   c. 5000–7000 BC), spread via Arab traders, 15th-century Melaka, the *congak*
   (mental calculation) etymology, board and seeds (cengal/merbau, 80 × 18 cm, 5/7/9-hole

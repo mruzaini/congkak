@@ -50,6 +50,32 @@ const CGSync = (() => {
     return hash53(stateKey(s), 7).toString(36);
   }
 
+  /* Structural gate for states arriving from the wire (the resync path).
+   * The engine only ever produces the exact shape below, so anything else
+   * means corruption or a hostile peer — and resync adopts the state
+   * wholesale, so it must be checked before being trusted. Field list
+   * mirrors stateKey; unknown extra fields are tolerated, but every known
+   * field must be well-formed. */
+  function stateShapeOk(s) {
+    if (!s || typeof s !== 'object' || Array.isArray(s)) return false;
+    if (typeof s.houses !== 'object' || typeof s.stores !== 'object' ||
+        typeof s.burnt !== 'object' || !s.houses || !s.stores || !s.burnt) return false;
+    const isInt = n => typeof n === 'number' && Number.isInteger(n) && n >= 0;
+    for (const p of ['p1', 'p2']) {
+      const row = s.houses[p];
+      if (!Array.isArray(row) || row.length !== 7 || !row.every(isInt)) return false;
+      if (!isInt(s.stores[p])) return false;
+      const br = s.burnt[p];
+      if (!Array.isArray(br) || br.length !== 7 ||
+          !br.every(b => typeof b === 'boolean')) return false;
+    }
+    if (s.turn !== 'p1' && s.turn !== 'p2') return false;
+    if (!Number.isInteger(s.round) || s.round < 1) return false;
+    if (typeof s.opening !== 'boolean' || typeof s.over !== 'boolean') return false;
+    if (s.winner !== null && s.winner !== 'p1' && s.winner !== 'p2') return false;
+    return true;
+  }
+
   /* ---------- message helpers ---------- */
 
   const mk = (t, extra) => Object.assign({ t, v: GAME_VERSION }, extra || {});
@@ -100,7 +126,7 @@ const CGSync = (() => {
   const digestMatch = (expected, got) =>
     expected === got || expected.slice(0, 4) === got.slice(0, 4);
 
-  return { GAME_VERSION, stateDigest, stateKey, hash53, mk, seqOk,
+  return { GAME_VERSION, stateDigest, stateKey, stateShapeOk, hash53, mk, seqOk,
            encodeCode, decodeCode, digestMatch };
 })();
 
